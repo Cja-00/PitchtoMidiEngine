@@ -20,9 +20,10 @@ void macEditorTest(IEditController& ctl,Panel& panel,Host& host){
                 else if([control isKindOfClass:NSSlider.class])control.integerValue=value;
                 CHECK([control sendAction:control.action to:control.target]);
             };
-            for(unsigned i=0;i<Bypass;i++){
-                trigger(10+i,1);CHECK(ctl.getParamNormalized(i)==normal(i,1));
-                trigger(10+i,spec[i].initial);CHECK(ctl.getParamNormalized(i)==normal(i,spec[i].initial));
+            for(unsigned i=0;i<pme::Bypass;i++){
+                trigger(10+i,1);CHECK(ctl.getParamNormalized(i)==pme::normal(i,1));
+                trigger(10+i,pme::spec[i].initial);
+                CHECK(ctl.getParamNormalized(i)==pme::normal(i,pme::spec[i].initial));
             }
             trigger(22);host.process(128);CHECK(panel.current(11)==1);
             trigger(22);host.process(128);CHECK(panel.current(11)==2);

@@ -2,7 +2,9 @@
 
 PitchtoMidiEngine converts one clean, mixed electric guitar DI into six independently bending MPE voices. It supports New Standard Tuning down to C2 (MIDI 36, 65.41 Hz). The Windows x64 VST3 is the playable reference. On macOS begin with the C++ detector and offline replay.
 
-**[Mac setup, parity checks and Codex prompt](docs/19-macos-port.md)** · [Windows player guide](docs/17-v0.1.md) · [Build evidence](docs/18-v0.1-evidence.md) · [CI](.github/workflows/native.yml)
+**[Testing on a Mac? Start here](docs/mac-testing.md)** · [Windows player guide](docs/17-v0.1.md) · [Mac development handoff](docs/19-macos-port.md) · [Build evidence](docs/18-v0.1-evidence.md) · [CI](.github/workflows/native.yml)
+
+**Mac testers** can run the offline detector with generated guitar signals. There is no macOS VST3 to install in Ableton Live yet.
 
 ## Reproduce on Windows x64
 
@@ -30,7 +32,7 @@ The C++20 plugin requires the full source tree. Node generates the Test MPE sche
 
 Keep recordings, captures, session sheets, Sets, toolchains and generated files outside Git. Historical research summaries describe private experiments. Reproduction of those experiments requires separate local permission and inputs. Synthetic regression uses only the committed generators, two invented JSON fixtures and blank forms. No project licence has been selected.
 
-Use `MAJOR.MINOR.PATCH` in [CMake](native/CMakeLists.txt) and the [factory](native/plugin.cpp). Preserve class, parameter and state identifiers. For a separately approved distribution, tag the exact tested commit `vMAJOR.MINOR.PATCH` and use a private GitHub Release. Attach only the tested ZIP and checksum, list the commit, toolchain, target, signing status, checks and limitations. Never replace a published asset with a different build under the same version.
+Use `MAJOR.MINOR.PATCH` in [CMake](native/CMakeLists.txt) and the [factory](native/plugin.cpp). Preserve class, parameter and state identifiers. Keep binary packages local unless distribution is separately approved. A GitHub Release in this repository would be public. For an approved release, tag the exact tested commit `vMAJOR.MINOR.PATCH`. Attach only the tested ZIP and checksum, list the commit, toolchain, target, signing status, checks and limitations. Never replace a published asset with a different build under the same version.
 
 The current local package name is `PitchtoMidiEngine-0.1.0-Windows-x64.zip`. Reserve `PitchtoMidiEngine-<version>-macOS-arm64.zip` and `PitchtoMidiEngine-<version>-macOS-Universal.zip` for validated Mac builds. The Windows plugin is unsigned. Each Windows bundle includes the Steinberg MIT, LLVM and MinGW runtime and winpthreads notices from the pinned archives. Keep those notices with the bundle. Toolchains, pluginval, Surge XT and Live are separate dependencies and are excluded from distribution.
 

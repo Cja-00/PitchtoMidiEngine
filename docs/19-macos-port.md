@@ -6,7 +6,7 @@
 
 ## First session on a Mac
 
-Use Git access to the private origin. Install a compatible full Xcode and its command line tools, launch Xcode once for setup, then use Apple Clang, libc++ with C++20 including `<numbers>` and `<bit>`, CMake ≥3.24 and [Node 24.24.0](https://nodejs.org/dist/v24.24.0/). Use native tools. Xcode 16 or newer on a supported macOS is a proposed starting point, not a tested minimum. The replay target uses no SDK headers beyond the normal platform toolchain. No npm install or guitar recordings are needed.
+For a quick detector check, follow the [Mac tester guide](mac-testing.md). For development, clone the public source below. Install a compatible full Xcode and its command line tools, launch Xcode once for setup, then use Apple Clang, libc++ with C++20 including `<numbers>` and `<bit>`, CMake ≥3.24 and [Node 24.24.0](https://nodejs.org/dist/v24.24.0/). Use native tools. Xcode 16 or newer on a supported macOS is a proposed starting point, not a tested minimum. The replay target uses no SDK headers beyond the normal platform toolchain. No npm install or guitar recordings are needed.
 
 ~~~sh
 git clone https://github.com/Cja-00/PitchtoMidiEngine.git

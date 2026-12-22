@@ -1,10 +1,10 @@
 # Pitch to MIDI Engine
 
-PitchtoMidiEngine converts one clean, mixed electric guitar DI into six independently bending MPE voices. It supports New Standard Tuning down to C2 (MIDI 36, 65.41 Hz). The Windows x64 VST3 is the playable reference. On macOS begin with the C++ detector and offline replay.
+PitchtoMidiEngine converts one clean, mixed electric guitar DI into six independently bending MPE voices. It supports New Standard Tuning down to C2 (MIDI 36, 65.41 Hz). Windows x64 remains the reference. A native Universal 2 VST3 is available for Mac testing.
 
 **[Testing on a Mac? Start here](docs/mac-testing.md)** · [Windows player guide](docs/17-v0.1.md) · [Mac development handoff](docs/19-macos-port.md) · [Build evidence](docs/18-v0.1-evidence.md) · [CI](.github/workflows/native.yml)
 
-**Mac testers** can run the offline detector with generated guitar signals. There is no macOS VST3 to install in Ableton Live yet.
+**[Download the Mac VST3 prerelease](https://github.com/Cja-00/PitchtoMidiEngine/releases/download/v0.1.0-mac.1/PitchtoMidiEngine-0.1.0-macOS-Universal.zip)** for Apple Silicon and Intel. Targets macOS 13 or newer. The test bundle is ad hoc signed and has no Apple notarization. Follow the [Ableton setup guide](docs/mac-testing.md) to route the guitar effect into Surge XT. The Mac Live and guitar checks still need a player.
 
 ## Reproduce on Windows x64
 
@@ -34,9 +34,9 @@ Keep recordings, captures, session sheets, Sets, toolchains and generated files 
 
 Use `MAJOR.MINOR.PATCH` in [CMake](native/CMakeLists.txt) and the [factory](native/plugin.cpp). Preserve class, parameter and state identifiers. Keep binary packages local unless distribution is separately approved. A GitHub Release in this repository would be public. For an approved release, tag the exact tested commit `vMAJOR.MINOR.PATCH`. Attach only the tested ZIP and checksum, list the commit, toolchain, target, signing status, checks and limitations. Never replace a published asset with a different build under the same version.
 
-The current local package name is `PitchtoMidiEngine-0.1.0-Windows-x64.zip`. Reserve `PitchtoMidiEngine-<version>-macOS-arm64.zip` and `PitchtoMidiEngine-<version>-macOS-Universal.zip` for validated Mac builds. The Windows plugin is unsigned. Each Windows bundle includes the Steinberg MIT, LLVM and MinGW runtime and winpthreads notices from the pinned archives. Keep those notices with the bundle. Toolchains, pluginval, Surge XT and Live are separate dependencies and are excluded from distribution.
+The [Mac prerelease](https://github.com/Cja-00/PitchtoMidiEngine/releases/tag/v0.1.0-mac.1) is approved for public testing. The [Mac build workflow](.github/workflows/mac-vst3.yml) checks the same zipped VST3 on Apple Silicon and Intel. See the [build commands](docs/19-macos-port.md#build-the-mac-vst3). The Windows ZIP remains local and unsigned. Each Windows bundle includes the Steinberg MIT, LLVM and MinGW runtime and winpthreads notices from the pinned archives. Each Mac bundle includes the Steinberg notice. Keep these notices with the bundles. Toolchains, pluginval, Surge XT and Live are separate dependencies and are excluded from distribution.
 
-CI runs synthetic tests, Windows host and pluginval checks, Mac detector compilation and a cross-platform replay comparison. The regression job flags [three known Selective bend differences](docs/19-macos-port.md#first-hosted-comparison) and rejects new discrepancies. Normal runs upload only short-lived synthetic manifests. An optional manual input enables a seven-day Windows test artifact. No workflow publishes releases, signs code or uploads recordings.
+CI runs synthetic tests, native host and pluginval checks and a cross-platform replay comparison. The regression job flags [three known Selective bend differences](docs/19-macos-port.md#first-hosted-comparison) and rejects new discrepancies. Native regression uploads short-lived synthetic manifests. An optional manual input enables a seven-day Windows test artifact. The separate Mac job ad hoc signs and archives a test ZIP. No workflow publishes releases or uploads recordings.
 
 ## Development status
 

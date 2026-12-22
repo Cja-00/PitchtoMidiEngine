@@ -1,4 +1,7 @@
 // In-process VST3 boundary test. No DAW, synth, audio device or MIDI port is opened.
+#ifdef __APPLE__
+#include <CoreFoundation/CoreFoundation.h>
+#endif
 #include "test-host.hpp"
 #include <filesystem>
 static void scripted(IPluginFactory* f,int r,int channels,int encoding,bool mute){
@@ -156,7 +159,6 @@ static void detector(IPluginFactory* f,const char* path){
 }
 
 #ifdef __APPLE__
-#include <CoreFoundation/CoreFoundation.h>
 void macEditorTest(IEditController&,Panel&,Host&);
 static void editor(IPluginFactory* f){
     Host h(f,48000,2,0,false);

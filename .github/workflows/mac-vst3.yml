@@ -12,6 +12,10 @@ on:
 permissions:
   contents: read
 
+concurrency:
+  group: mac-vst3-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   universal:
     strategy:

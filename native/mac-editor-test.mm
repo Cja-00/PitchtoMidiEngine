@@ -1,5 +1,5 @@
-#include "test-host.hpp"
 #import <AppKit/AppKit.h>
+#include "test-host.hpp"
 
 // Exercise the real controls through AppKit, without starting a DAW.
 void macEditorTest(IEditController& ctl,Panel& panel,Host& host){

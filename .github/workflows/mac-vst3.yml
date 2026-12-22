@@ -1,0 +1,62 @@
+name: Mac VST3
+on:
+  push:
+    branches: [main, codex/macos-vst3]
+    paths:
+      - 'native/**'
+      - 'bench/**'
+      - '.github/workflows/mac-vst3.yml'
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  universal:
+    runs-on: macos-15
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '24.24.0'
+      - name: Build and test Universal 2
+        run: |
+          test "$(uname -m)" = arm64
+          xcodebuild -version
+          bash native/mac-build.sh
+      - name: Check packaged VST3 on Apple Silicon
+        run: bash native/mac-check.sh bench-out/mac bench-out/mac/PitchtoMidiEngine-*-macOS-Universal.zip
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: mac-universal-${{ github.sha }}
+          path: |
+            bench-out/mac/PitchtoMidiEngine-*-macOS-Universal.zip
+            bench-out/mac/PitchtoMidiEngine-*-macOS-Universal.zip.sha256
+          if-no-files-found: error
+          retention-days: 7
+
+  intel:
+    needs: universal
+    runs-on: macos-15-intel
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '24.24.0'
+      - name: Build Intel host and check local bundle
+        run: |
+          test "$(uname -m)" = x86_64
+          bash native/mac-build.sh
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: mac-universal-${{ github.sha }}
+          path: bench-out/candidate
+      - name: Check the same packaged VST3 on Intel
+        run: bash native/mac-check.sh bench-out/candidate bench-out/candidate/PitchtoMidiEngine-*-macOS-Universal.zip

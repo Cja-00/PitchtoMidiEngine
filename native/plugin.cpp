@@ -1,7 +1,12 @@
 #include "api.hpp"
 #include "capture.hpp"
 #include <new>
+#if defined(_WIN32)
 #include <windows.h>
+#elif defined(__APPLE__)
+#include <CoreFoundation/CoreFoundation.h>
+#include "mac-editor.hpp"
+#endif
 
 namespace pme {
 static_assert(std::atomic<int>::is_always_lock_free);
@@ -368,10 +373,24 @@ public:
     }
 };
 } // namespace pme
-extern "C" __declspec(dllexport) bool InitDll(){return true;}
-extern "C" __declspec(dllexport) bool ExitDll(){return true;}
-extern "C" __declspec(dllexport) Steinberg::IPluginFactory* PLUGIN_API GetPluginFactory(){
+#if defined(__APPLE__)
+#define PME_EXPORT extern "C" __attribute__((visibility("default")))
+// No global resources or bundle handle are needed by this module.
+PME_EXPORT bool bundleEntry(CFBundleRef){return true;}
+PME_EXPORT bool bundleExit(){return true;}
+pme::IPlugView* pme::Plugin::createView(FIDString name){
+    if(!name||std::strcmp(name,ViewType::kEditor))return nullptr;
+    return makeEditor(*this,*this,capture,[](IEditController& c,unsigned i,int v){
+        static_cast<Plugin&>(c).edit(i,v);
+    });
+}
+#else
+#define PME_EXPORT extern "C" __declspec(dllexport)
+PME_EXPORT bool InitDll(){return true;}
+PME_EXPORT bool ExitDll(){return true;}
+#include "editor.hpp"
+#endif
+PME_EXPORT Steinberg::IPluginFactory* PLUGIN_API GetPluginFactory(){
     static pme::Factory f;
     f.addRef();return &f;
 }
-#include "editor.hpp"

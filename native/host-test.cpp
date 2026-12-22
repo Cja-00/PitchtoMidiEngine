@@ -155,6 +155,14 @@ static void detector(IPluginFactory* f,const char* path){
     std::puts("48 native fixture passes, JS note timing, IDs, velocity and dry parity verified.");
 }
 
+#ifdef __APPLE__
+#include <CoreFoundation/CoreFoundation.h>
+void macEditorTest(IEditController&,Panel&,Host&);
+static void editor(IPluginFactory* f){
+    Host h(f,48000,2,0,false);
+    macEditorTest(*h.ctl,*h.panel,h);
+}
+#else
 // Exercise the native child in an invisible parent and save its rendered pixels.
 static void editor(IPluginFactory* f){
     Host h(f,48000,2,0,false);
@@ -189,8 +197,14 @@ static void editor(IPluginFactory* f){
     click(520,355);h.process(64);CHECK(!h.panel->current(9)&&!h.panel->current(0));
     CHECK(view->removed()==kResultOk);view->release();DestroyWindow(parent);
 }
+#endif
 static void testCapture(){
+#ifdef __APPLE__
+    auto folder=std::filesystem::path("fixture-é-"+std::to_string(getpid())+"-"+
+        std::to_string(std::chrono::steady_clock::now().time_since_epoch().count()));
+#else
     auto folder=std::filesystem::path("fixture-"+std::to_string(GetCurrentProcessId())+"-"+std::to_string(GetTickCount64()));
+#endif
     CHECK(std::filesystem::create_directory(folder));
     auto c=std::make_unique<Capture>();
     int values[Count]{};
@@ -204,7 +218,7 @@ static void testCapture(){
         }
         c->finish();CHECK(c->frames==length&&c->state==Capture::Frozen);
         c->sample(-1.f);
-        CHECK(c->writeFiles(folder.wstring()));
+        CHECK(c->writeFiles(folder.native()));
         std::ifstream wav(folder/"DI.wav",std::ios::binary);
         uint32_t h[11];CHECK(wav.read(reinterpret_cast<char*>(h),44));
         CHECK(h[6]==unsigned(rate)&&h[10]==unsigned(length*4));
@@ -224,6 +238,7 @@ static void testCapture(){
     for(int i=0;i<Capture::maxEvents+1;i++)c->event({Bend,2,8192,0,2},true,0);
     CHECK(c->dropped==1&&c->used==Capture::maxEvents);
 }
+#ifdef _WIN32
 // Time only the compiled process call and a pre-reserved host event sink.
 // Supply the same clip for each schedule. Confirm exact output across runs.
 static void timing(IPluginFactory* f){
@@ -280,17 +295,32 @@ static void timing(IPluginFactory* f){
         std::puts("]}");
     }
 }
+#endif
 int main(int argc,char** argv){
     CHECK(argc==3);
+#ifdef __APPLE__
+    auto path=std::filesystem::absolute(argv[1]).string();
+    auto url=CFURLCreateFromFileSystemRepresentation(nullptr,
+        reinterpret_cast<const UInt8*>(path.c_str()),path.size(),true);CHECK(url);
+    auto module=CFBundleCreate(nullptr,url);CFRelease(url);
+    CHECK(module&&CFBundleLoadExecutable(module));
+    auto init=reinterpret_cast<bool(*)(CFBundleRef)>(CFBundleGetFunctionPointerForName(module,CFSTR("bundleEntry")));
+    auto exitModule=reinterpret_cast<bool(*)()>(CFBundleGetFunctionPointerForName(module,CFSTR("bundleExit")));
+    auto factory=reinterpret_cast<IPluginFactory*(*)()>(CFBundleGetFunctionPointerForName(module,CFSTR("GetPluginFactory")));
+    CHECK(init&&exitModule&&factory&&init(module));
+#else
     auto module=LoadLibraryA(argv[1]);CHECK(module);
     auto init=reinterpret_cast<bool(*)()>(GetProcAddress(module,"InitDll"));
     auto exitModule=reinterpret_cast<bool(*)()>(GetProcAddress(module,"ExitDll"));
     auto factory=reinterpret_cast<IPluginFactory*(*)()>(GetProcAddress(module,"GetPluginFactory"));
     CHECK(init&&exitModule&&factory&&init());
+#endif
     auto* f=factory();CHECK(f&&f->countClasses()==1);
+#ifdef _WIN32
     if(!std::strcmp(argv[2],"--timing")){
         timing(f);f->release();CHECK(exitModule());FreeLibrary(module);return 0;
     }
+#endif
     for(int r:{44100,48000})for(int n:{1,2})for(int mode:{0,1})for(bool mute:{true,false})
         scripted(f,r,n,mode,mute);
     interruptions(f);
@@ -298,6 +328,11 @@ int main(int argc,char** argv){
     testCapture();
     detector(f,argv[2]);
     editor(f);
-    f->release();CHECK(exitModule());FreeLibrary(module);
+    f->release();CHECK(exitModule());
+#ifdef __APPLE__
+    CFRelease(module);
+#else
+    FreeLibrary(module);
+#endif
     std::puts("VST3 scripted transport and lifecycle passed.");
 }

@@ -4,10 +4,14 @@
 #include <memory>
 #include <fstream>
 #include <chrono>
+#ifdef _WIN32
 #include <io.h>
 #include <fcntl.h>
 #include <windows.h>
 #include <psapi.h>
+#else
+#include <unistd.h>
+#endif
 #include <vector>
 using namespace pme;
 #define CHECK(x) do { if(!(x)){std::fprintf(stderr,"failed at %d: %s\n",__LINE__,#x); std::exit(1);} }while(false)

@@ -42,8 +42,19 @@ struct Capture {
         if(state.load()==Recording){progress=frames;state=Frozen;}
     }
     bool save();
-    bool writeFiles(const std::wstring& folder) const {
-        auto* wav=_wfopen((folder+L"\\DI.wav").c_str(),L"wb");
+#ifdef __APPLE__
+    using Path=std::string;
+    static FILE* openFile(const Path& folder,const char* file){
+        return std::fopen((folder+"/"+file).c_str(),"wb");
+    }
+#else
+    using Path=std::wstring;
+    static FILE* openFile(const Path& folder,const char* file){
+        return _wfopen((folder+L"\\"+Path(file,file+std::strlen(file))).c_str(),L"wb");
+    }
+#endif
+    bool writeFiles(const Path& folder) const {
+        auto* wav=openFile(folder,"DI.wav");
         if(!wav)return false;
         uint32_t length=frames*4;
         const uint32_t header[]={0x46464952,36+length,0x45564157,0x20746d66,16,0x10003,
@@ -54,7 +65,7 @@ struct Capture {
                 fwrite(samples+start,4,first,wav)==unsigned(first)&&
                 fwrite(samples,4,frames-first,wav)==unsigned(frames-first);
         if(fclose(wav)||!ok)return false;
-        auto* meta=_wfopen((folder+L"\\sender.csv").c_str(),L"wb");
+        auto* meta=openFile(folder,"sender.csv");
         if(!meta)return false;
         std::fprintf(meta,"frame,type,member,key_or_word_or_cc,velocity_or_data,id,accepted,encoding\n");
         const char* kinds[]={"on","off","bend","cc"};
@@ -67,7 +78,7 @@ struct Capture {
         }
         ok=!ferror(meta);
         if(fclose(meta)||!ok)return false;
-        auto* info=_wfopen((folder+L"\\settings.txt").c_str(),L"wb");
+        auto* info=openFile(folder,"settings.txt");
         if(!info)return false;
         std::fprintf(info,"PitchtoMidiEngine 0.1.0\nRate %d\nFrames %d\nFirst sample since arm %lld\nOverwritten in-window events since arm %lld\nControls at arm\n",rate,frames,(long long)(total-frames),(long long)dropped);
         for(unsigned i=0;i<Count;i++){

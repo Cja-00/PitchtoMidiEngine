@@ -18,16 +18,8 @@ concurrency:
 
 jobs:
   universal:
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - os: macos-26
-            arch: arm64
-          - os: macos-15-intel
-            arch: x86_64
-    runs-on: ${{ matrix.os }}
-    timeout-minutes: 15
+    runs-on: macos-15-intel
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -37,13 +29,12 @@ jobs:
           node-version: '24.24.0'
       - name: Build and test Universal 2
         run: |
-          test "$(uname -m)" = "${{ matrix.arch }}"
+          test "$(uname -m)" = x86_64
           xcodebuild -version
           bash native/mac-build.sh
-      - name: Check locally packaged VST3
+      - name: Check packaged VST3 on Intel
         run: bash native/mac-check.sh bench-out/mac bench-out/mac/PitchtoMidiEngine-*-macOS-Universal.zip
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        if: matrix.arch == 'arm64'
         with:
           name: mac-universal-${{ github.sha }}
           path: |
@@ -51,37 +42,38 @@ jobs:
             bench-out/mac/PitchtoMidiEngine-*-macOS-Universal.zip.sha256
           if-no-files-found: error
           retention-days: 7
-      - name: Preserve Intel test harness for the final archive check
-        if: matrix.arch == 'x86_64'
-        run: tar -C bench-out/mac -czf bench-out/harness.tar.gz host-test host-fixtures.bin
+      - name: Preserve Universal test harness and synthetic inputs
+        run: |
+          lipo bench-out/mac/host-test -verify_arch arm64 x86_64
+          codesign --force --sign - --timestamp=none bench-out/mac/host-test
+          tar -C bench-out/mac -czf bench-out/harness.tar.gz host-test host-fixtures.bin
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        if: matrix.arch == 'x86_64'
         with:
-          name: intel-harness-${{ github.sha }}
+          name: mac-harness-${{ github.sha }}
           path: bench-out/harness.tar.gz
           if-no-files-found: error
           retention-days: 1
 
-  intel:
+  apple-silicon:
     needs: universal
-    runs-on: macos-15-intel
-    timeout-minutes: 15
+    runs-on: macos-26
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
-          name: intel-harness-${{ github.sha }}
+          name: mac-harness-${{ github.sha }}
           path: bench-out
-      - name: Restore tested Intel harness
+      - name: Restore Universal harness
         run: |
-          test "$(uname -m)" = x86_64
+          test "$(uname -m)" = arm64
           mkdir -p bench-out/mac
           tar -C bench-out/mac -xzf bench-out/harness.tar.gz
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: mac-universal-${{ github.sha }}
           path: bench-out/candidate
-      - name: Check the same packaged VST3 on Intel
+      - name: Check the same packaged VST3 on Apple Silicon
         run: bash native/mac-check.sh bench-out/candidate bench-out/candidate/PitchtoMidiEngine-*-macOS-Universal.zip

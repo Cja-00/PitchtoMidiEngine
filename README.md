@@ -1,3 +1,48 @@
 # Pitch to MIDI Engine
 
-The goal of this project is to convert detected musical pitch into MIDI events.
+PitchtoMidiEngine converts one clean, mixed electric guitar DI into six independently bending MPE voices. It supports New Standard Tuning down to C2 (MIDI 36, 65.41 Hz). The Windows x64 VST3 is the playable reference. On macOS begin with the C++ detector and offline replay.
+
+**[Mac setup, parity checks and Codex prompt](docs/19-macos-port.md)** · [Windows player guide](docs/17-v0.1.md) · [Build evidence](docs/18-v0.1-evidence.md) · [CI](.github/workflows/native.yml)
+
+## Reproduce on Windows x64
+
+Use a clean, short, ASCII checkout path, Git, PowerShell 7 (tested with 7.7.0), Windows `curl.exe` and `tar.exe`, and [Node.js 24.24.0](https://nodejs.org/dist/v24.24.0/) on PATH. Run from the root. No npm packages, DAW, installed VST3 or private files are required for these tests.
+
+~~~powershell
+node --version
+.\native\setup.ps1
+.\native\build.ps1 -Test
+node --test --test-isolation=none bench/*.test.mjs
+node native/compare.mjs smoke
+node native/compare.mjs reference trials audit decays rebuilds crossings
+node native/timing.mjs timing
+~~~
+
+[Setup](native/setup.ps1) downloads and SHA-256 checks [CMake 4.5.2](https://github.com/Kitware/CMake/releases/tag/v4.5.2), [LLVM-MinGW 20261215 UCRT x64](https://github.com/mstorsjo/llvm-mingw/releases/tag/20261215) with Clang 23.1.8 and MinGW Make, and [Steinberg pluginterfaces 4f547e8](https://github.com/steinbergmedia/vst3_pluginterfaces/tree/4f547e8e102b47de4a8b8aaf343c73b700786372). The default tools directory is `%USERPROFILE%\AppData\Local\PitchtoMidiEngine\tools`. For a fresh install pass the same absolute `-Tools` directory to setup, build and package. Use a new checkout when changing compilers. CMake caches the toolchain.
+
+The C++20 plugin requires the full source tree. Node generates the Test MPE schedule and host fixtures using [bench/](bench/README.md). There is no Node dependency at plugin runtime. Find the complete bundle at `bench-out/native/PitchtoMidiEngine.vst3`. Each comparison or timing run needs a fresh name under `bench-out/`. The five-suite comparison reports bend differences separately and fails on note differences. Timing checks event consistency across block sizes. Offline timing cannot establish live latency.
+
+- For a new installation, quit Live and run `.\native\install.ps1`. It refuses to overwrite an existing bundle. Follow the [Live and Surge instructions](docs/17-v0.1.md).
+- Optional direct receiver check with Surge XT 1.3.4 x64 installed at its [standard location](native/receiver.mjs) under Common Program Files — run `node native/receiver.mjs surge` against the build. See [expected controls](docs/18-v0.1-evidence.md#receiver-experiment). No Live Set is included.
+- Optional Windows package and validator check — after setup run `.\native\package.ps1` in a fresh checkout. It rebuilds, runs CTest, stages only the module and notices, verifies the ZIP extraction and checks the unpacked VST3 with [pluginval 2.0.0-beta3](https://github.com/Tracktion/pluginval/releases/tag/v2.0.0-beta3), strictness 10 without GUI tests. Only a passing run writes the SHA-256 sidecar. Keep the ZIP local.
+
+## Source and releases
+
+Keep recordings, captures, session sheets, Sets, toolchains and generated files outside Git. Historical research summaries describe private experiments. Reproduction of those experiments requires separate local permission and inputs. Synthetic regression uses only the committed generators, two invented JSON fixtures and blank forms. No project licence has been selected.
+
+Use `MAJOR.MINOR.PATCH` in [CMake](native/CMakeLists.txt) and the [factory](native/plugin.cpp). Preserve class, parameter and state identifiers. For a separately approved distribution, tag the exact tested commit `vMAJOR.MINOR.PATCH` and use a private GitHub Release. Attach only the tested ZIP and checksum, list the commit, toolchain, target, signing status, checks and limitations. Never replace a published asset with a different build under the same version.
+
+The current local package name is `PitchtoMidiEngine-0.1.0-Windows-x64.zip`. Reserve `PitchtoMidiEngine-<version>-macOS-arm64.zip` and `PitchtoMidiEngine-<version>-macOS-Universal.zip` for validated Mac builds. The Windows plugin is unsigned. Each Windows bundle includes the Steinberg MIT, LLVM and MinGW runtime and winpthreads notices from the pinned archives. Keep those notices with the bundle. Toolchains, pluginval, Surge XT and Live are separate dependencies and are excluded from distribution.
+
+CI runs synthetic tests, Windows host and pluginval checks, Mac detector compilation and a cross-platform replay comparison. Normal runs upload only short-lived synthetic manifests. An optional manual input enables a seven-day Windows test artifact. No workflow publishes releases, signs code or uploads recordings.
+
+## Development status
+
+**PitchtoMidiEngine v0.1.0** is a Windows x64 VST3 prototype for a clean mixed guitar DI. [Start with the Live 11 and Surge XT check](docs/17-v0.1.md). The [build and test record](docs/18-v0.1-evidence.md) covers the native tracker, direct receiver results and limitations. The scripted phrase passed the [Live 11 independent bend test](docs/18-v0.1-evidence.md#live-11-routing-check). Guitar tracking and playing latency still need player evaluation.
+
+Phase 4 is in progress. [Tracking both strings through decay](docs/16-phase4-duet.md) improved upper re-picks and releases in controlled tests. Repeated attacks across both strings, simultaneous notes and noise rejection still need work. See the [bass prediction study](docs/15-phase4-bass.md), the [attack experiments](docs/14-phase4-excitation.md), [independent string experiments](docs/13-phase4-motion.md), [separation and noise trials](docs/12-phase4-separation.md), [waveform experiments](docs/11-phase4-prediction.md), [fixed controls](docs/10-fixed-comparison.md) and [Phase 2 handoff](docs/09-phase2-review.md) for earlier results.
+
+- [Benchmark commands and data formats](bench/README.md)
+- [NST recording sheet](docs/05-nst-recordings.md)
+- [Live 11 and Surge XT test](docs/06-live11-surge.md)
+- [Research](docs/01-research.md) · [Scoring protocol](docs/02-benchmark.md) · [Architecture](docs/03-architecture.md) · [Roadmap](docs/04-roadmap.md)

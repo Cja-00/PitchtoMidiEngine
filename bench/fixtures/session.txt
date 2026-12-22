@@ -1,0 +1,15 @@
+PitchtoMidiEngine | NST pilot
+Session ID and date =
+Partition (dev or holdout) =
+Player alias =
+Permission for local benchmark use =
+Guitar, scale length and last fret =
+String gauges and pick =
+Pickup position, volume and tone =
+Interface, input, driver, hardware gain =
+Recorder, native sample rate and format =
+Tuning and drift before/after =
+Files, approximate card boundaries if combined =
+N07 closing line =
+B01 intended bend =
+Mistakes, extra takes, changes or intended vs accidental noises =

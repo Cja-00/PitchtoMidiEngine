@@ -1,0 +1,15 @@
+PitchtoMidiEngine | MPE routing
+Date and run ID =
+Windows build / Live build / Surge XT version =
+Path (standalone, Live input, internal VST3 or port return) =
+MIDI source, event type, input port and return monitor =
+Audio interface, driver, rate and buffer =
+Monitoring and delay compensation =
+Surge XT patch, effects, voices, attack, release =
+MPE switches, zone, member range, smoothing =
+Wire variant and send log =
+Source, recipient log, Live clip, WAV, screenshots =
+Observed movements of A and B =
+Reused A4 starts centred? Released B tail stays fixed? =
+Stop / seek / restart / stuck notes =
+Observed failures, missing captures or calibration =

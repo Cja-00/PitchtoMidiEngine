@@ -1,0 +1,11 @@
+{
+  "id": "N03-worked",
+  "revision": 1,
+  "split": "illustration",
+  "rate": 48000,
+  "frames": 240000,
+  "notes": [
+    {"id":"r1","key":36,"on":24000,"lo":23952,"hi":24048,"off":96000,"offLo":95904,"offHi":96096,"group":"pair"},
+    {"id":"r2","key":48,"on":48000,"lo":47952,"hi":48048,"off":72000,"offLo":71904,"offHi":72096,"group":"pair"}
+  ]
+}

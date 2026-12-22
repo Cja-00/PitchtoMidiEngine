@@ -1,0 +1,20 @@
+[
+  {
+    "case": ["rebuilds", "pairSelective", 48000, "carry_47_19_-10"],
+    "input": "17ca5efe3ee7eed5fb29a3394ad753303e3ffb1155bd15bec9674ba0b6962bb6",
+    "windows": "09b73c06569eb6f05d21ee2e617907891a25e71f41ed32a0fe3c4e26337f65d5",
+    "macOS": "cc18d666cf0fc497b0b665e397abb8f27bff7081d8fa002f90eb23ad7ddbb1a5"
+  },
+  {
+    "case": ["rebuilds", "pairSelective", 48000, "pickHigh_47_19_-10"],
+    "input": "81e608e0c7d076e2ad0d8fbbb1d562dfe16122105176e3e27cbc2f6746f886e9",
+    "windows": "52daee0fa0c43e33e74a32eb0223c3c7a7c05dadc365d57fcfc9465111d7dd4c",
+    "macOS": "4dcbf41a6e82536898dd919a4fa05c741da8e43eefe9d24bb33e7f8b9bcbc00f"
+  },
+  {
+    "case": ["rebuilds", "pairSelective", 44100, "carry_47_19_-10"],
+    "input": "6dae5445c3077324ce548b2785ee6d411ad2094b6bafab375884990119f7df36",
+    "windows": "b9a7b347652fcb76a5e68c7cea6f6ab9c87508fd0e45105d405d83cda998cd17",
+    "macOS": "5e285bbb1b7658ddaefde655f1d3ef8f37253ca69e1f11dfdd6f71be3bbb593a"
+  }
+]

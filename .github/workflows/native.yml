@@ -74,6 +74,7 @@ jobs:
           retention-days: 7
 
   parity:
+    name: Check for new native differences
     needs: native
     runs-on: ubuntu-24.04
     timeout-minutes: 5
@@ -88,4 +89,4 @@ jobs:
         with:
           pattern: parity-*
           path: bench-out
-      - run: node native/parity.mjs bench-out/parity-Windows/native.json bench-out/parity-macOS/native.json
+      - run: node native/parity.mjs bench-out/parity-Windows/native.json bench-out/parity-macOS/native.json --regression

@@ -34,7 +34,7 @@ Use `MAJOR.MINOR.PATCH` in [CMake](native/CMakeLists.txt) and the [factory](nati
 
 The current local package name is `PitchtoMidiEngine-0.1.0-Windows-x64.zip`. Reserve `PitchtoMidiEngine-<version>-macOS-arm64.zip` and `PitchtoMidiEngine-<version>-macOS-Universal.zip` for validated Mac builds. The Windows plugin is unsigned. Each Windows bundle includes the Steinberg MIT, LLVM and MinGW runtime and winpthreads notices from the pinned archives. Keep those notices with the bundle. Toolchains, pluginval, Surge XT and Live are separate dependencies and are excluded from distribution.
 
-CI runs synthetic tests, Windows host and pluginval checks, Mac detector compilation and a cross-platform replay comparison. Normal runs upload only short-lived synthetic manifests. An optional manual input enables a seven-day Windows test artifact. No workflow publishes releases, signs code or uploads recordings.
+CI runs synthetic tests, Windows host and pluginval checks, Mac detector compilation and a cross-platform replay comparison. The regression job flags [three known Selective bend differences](docs/19-macos-port.md#first-hosted-comparison) and rejects new discrepancies. Normal runs upload only short-lived synthetic manifests. An optional manual input enables a seven-day Windows test artifact. No workflow publishes releases, signs code or uploads recordings.
 
 ## Development status
 

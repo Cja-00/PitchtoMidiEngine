@@ -76,6 +76,8 @@ function processGroup(group,method,rate,set){
       medianMs:s?.medianMs,p95Ms:s?.p95Ms,expression:s?.expression,
       attacks:s?.attacks??0,by30:s?.curve[4].count??0,extra:s?.fp??0,missed:s?.fn??0,
       early:s?.tags.earlyOff??0,late:s?.tags.lateOff??0,hash:sha(JSON.stringify(actual))};
+    // Smoke uses only generated signals. Retain events for cross-platform diagnosis.
+    if(test)row.nativeEvents=raw;
     if(changed){
       const file=set+'-'+rate+'-'+method+'-'+rows.length+'.json.gz';
       writeFileSync(join(dir,file),gzipSync(JSON.stringify({row,ref,expected,actual,raw})));

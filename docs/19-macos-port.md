@@ -32,6 +32,17 @@ node native/compare.mjs mac-full trials audit decays rebuilds crossings
 
 Use a fresh result name on each run. For an Intel Mac specify `x86_64` in a fresh build tree. Replay uses the single-config output path above. Use a separate build tree for Xcode projects. [GitHub Actions](../.github/workflows/native.yml) targets Windows x64 and native macOS arm64, then compares the smoke manifests. Check the actual logs and the revision before relying on a result.
 
+## First hosted comparison
+
+[Run 51003358160](https://github.com/Cja-00/PitchtoMidiEngine/actions/runs/51003358160) tested commit `3198e53`. Both platforms passed all 74 JS tests. Windows x64 passed the native host and pluginval checks. The macOS 15 arm64 runner compiled the detector with Xcode 16.4 and Apple Clang 17.0.0. The local Windows rebuild matched hosted Windows exactly on the 204 synthetic smoke cases. The strict Windows versus Mac comparison **failed on three bend traces**. All input digests and native note events including voice IDs matched. All Joint traces matched.
+
+| Selective case in rebuilds | Rates with different bend events |
+| --- | --- |
+| `carry_47_19_-10` | 44.1 and 48 kHz |
+| `pickHigh_47_19_-10` | 48 kHz |
+
+Investigate the first differing sample and partial estimates before changing math or tolerances. The cause and perceptual impact are open. The [strict comparator](../native/parity.mjs) exits nonzero for any difference by default. CI uses `--regression` only on this 204-case screen. It warns for these exact [synthetic input and paired output hashes](../native/smoke-baseline.json) and fails for other differences. A green regression result allows those three known differences. Smoke manifests include raw synthetic event tuples for diagnosis. Keep the strict check for port acceptance and the full suite. No Mac plugin has been tested.
+
 ## Freeze the Windows contract
 
 | Boundary | Keep shared | Platform work |

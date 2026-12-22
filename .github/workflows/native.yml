@@ -35,7 +35,11 @@ jobs:
         run: |
           version=$(awk '/^project\(PitchtoMidiEngine VERSION / {print $3}' native/CMakeLists.txt)
           [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
-          if [[ "$GITHUB_REF_TYPE" == tag ]]; then test "$GITHUB_REF_NAME" = "v$version"; fi
+          if [[ "$GITHUB_REF_TYPE" == tag ]]; then
+            tag="$GITHUB_REF_NAME"
+            if [[ "$tag" =~ ^(.+)-mac\.[1-9][0-9]*$ ]]; then tag="${BASH_REMATCH[1]}"; fi
+            test "$tag" = "v$version"
+          fi
           echo "number=$version" >> "$GITHUB_OUTPUT"
       - name: Synthetic JavaScript tests
         run: node --test --test-isolation=none bench/*.test.mjs

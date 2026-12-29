@@ -21,7 +21,15 @@ namespace pme {
 using namespace Steinberg;
 using namespace Steinberg::Vst;
 using namespace pitch;
+#ifdef PME_PHASE6
+constexpr TUID ClassID = INLINE_UID(0x1376AAEB,0x26DE4979,0x9BE45240,0xE4D9572E);
+constexpr char Product[]="PitchtoMidiEngine P6",Version[]="0.2.0";
+constexpr int32 StateVersion=0x504d4502;
+#else
 constexpr TUID ClassID = INLINE_UID(0x533F163D,0xDEEA4F17,0xA23FC378,0xEC2DF28F);
+constexpr char Product[]="PitchtoMidiEngine",Version[]="0.1.0";
+constexpr int32 StateVersion=0x504d4501;
+#endif
 struct Wire { int d,status,x,y; };
 #include "probe.inc"
 static_assert(std::size(probe44100)==179 && std::size(probe48000)==179);
@@ -37,7 +45,11 @@ constexpr TUID PanelID=INLINE_UID(0x8F07BA13,0xAC1D418E,0xA43497C8,0x80307BCE);
 struct Spec { const char* title; int steps; int initial; const char* low; const char* high; };
 constexpr Spec spec[]={
     {"DI monitoring",1,0,"Pass","Mute"},
+#ifdef PME_PHASE6
+    {"Tracker",1,0,"Ensemble","Joint (v0.1)"},
+#else
     {"Tracker",1,0,"Joint","Selective"},
+#endif
     {"Sensitivity",24,12,nullptr,nullptr},
     {"Release",40,10,nullptr,nullptr},
     {"MPE output",1,0,"Channel bends","Note expression"},

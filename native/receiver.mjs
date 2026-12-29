@@ -6,9 +6,11 @@ import assert from 'node:assert/strict';
 import {encodeWav,hz,sha} from '../bench/audio.mjs';
 
 const [name,path]=process.argv.slice(2);
+const phase6=path==='--p6';
 assert(name&&/^[\w-]+$/.test(name),'Supply a new output directory name');
-const root='bench-out/native',dir=join('bench-out',name);
-const sender=join(path??join(root,'PitchtoMidiEngine.vst3'),'Contents/x86_64-win/PitchtoMidiEngine.vst3');
+const root=phase6?'bench-out/p6-native':'bench-out/native',dir=join('bench-out',name);
+const bundle=phase6?'PitchtoMidiEngine P6.vst3':'PitchtoMidiEngine.vst3';
+const sender=join(phase6?join(root,bundle):path??join(root,bundle),'Contents/x86_64-win',bundle);
 const synth=join(process.env.CommonProgramFiles,'VST3/Surge Synth Team/Surge XT.vst3/Contents/x86_64-win/Surge XT.vst3');
 const host=join(root,'receiver-test.exe');
 const manifest={sender:sha(readFileSync(sender)),receiver:sha(readFileSync(synth)),host:sha(readFileSync(host)),rows:[]};
@@ -31,7 +33,7 @@ function peak(audio,rate,time,key){
   for(let k=-20;k<=20;k++)probe(mid+k/20);
   return {time,key,freq,db:10*Math.log10(best/n**2),cents:1200*Math.log2(freq/hz(key))};
 }
-for(const rate of [48000,44100])for(const width of [64,128,256])for(const mode of [2,3,1,0]){
+for(const rate of [48000,44100])for(const width of phase6?[32,64,128,256]:[64,128,256])for(const mode of [2,3,1,0]){
   const id=[rate,width,['channel','expression','straight','grouped'][mode]].join('-');
   const raw=join(dir,id+'.f32');
   const p=spawnSync(host,[sender,synth,String(rate),String(width),String(mode),raw],{encoding:'utf8',timeout:30000});

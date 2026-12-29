@@ -1,0 +1,347 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<title>Focus and Clarity · Home play test</title>
+<style>
+:root{color-scheme:light;--ink:#14332f;--soft:#48625c;--teal:#006955;--mint:#e0f3e8;--orange:#a83c17;--line:#d4dfda;--paper:#f4f5f0;--white:#fff;--blue:#165888}
+*{box-sizing:border-box}body{margin:0;color:var(--ink);background:var(--paper);font:16px/1.45 "Segoe UI",sans-serif}button,input,textarea,select{font:inherit;color:inherit}button,select{cursor:pointer}
+button{border:1px solid var(--line);background:white;border-radius:9px;font-weight:600;padding:.6rem .9rem}button:hover{background:#e8eee9}button:disabled{cursor:default;opacity:.5}
+button.active,button[aria-pressed=true]{background:var(--mint);border-color:#29886c;color:#004b3c}
+button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible,summary:focus-visible{outline:3px solid #db7626;outline-offset:3px}
+.primary{background:var(--ink);color:white;border-color:var(--ink)}.primary:hover{background:#006955}
+header{background:var(--ink);color:white;display:flex;align-items:center;padding:17px max(18px,calc((100vw - 1160px)/2));gap:12px}
+.logo{position:relative;width:45px;height:32px;display:flex;align-items:center;justify-content:space-between} .logo i{width:4px;height:var(--h);background:#b1ebbd;border-radius:3px}.logo i:nth-child(4){background:#ffae78}
+.brand{font-weight:600;letter-spacing:-.25px}.brand small{display:block;color:#c4d8d0;letter-spacing:.02em}
+header button{margin-left:auto;background:transparent;color:#fff;border-color:#7d9991}header button:hover{background:#294743}
+main{max-width:1196px;margin:auto;padding:24px 18px 46px}
+h1,h2,h3,p{margin:0}h1{font-weight:640;font-size:clamp(1.6rem,3.35vw,2.25rem);line-height:1.15;letter-spacing:-.035em}
+h2{font-size:clamp(1.42rem,2.8vw,1.88rem);font-weight:620;line-height:1.13;letter-spacing:-.025em}
+h3{font-size:1.04rem;font-weight:650}p+p{margin-top:8px}small,.small{font-size:.86rem;color:var(--soft)}
+.intro,.toolbar,.split{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.setup{margin-top:16px;padding:12px 16px;border-radius:12px;background:#e4ebe4}
+summary{font-weight:600;cursor:pointer}summary span{font-weight:400;margin-left:.65rem;font-size:.91rem}
+.setup ol{padding-left:1.2rem;max-width:990px}.setup li+li{margin-top:6px}
+.fields{display:grid;grid-template-columns:repeat(auto-fit,minmax(155px,1fr));gap:8px 12px;margin-top:14px}
+input,select,textarea{display:block;margin-top:4px;padding:.48rem .55rem;width:100%;min-width:0;border:1px solid #b4c5bd;border-radius:7px;background:#fff;font-weight:400;font-size:1rem}
+textarea{resize:vertical}label{font-size:.85rem;font-weight:600}
+.note{display:block;padding:.7rem .9rem;background:#fff3de;color:#704013;border-radius:8px}
+.shell{display:grid;grid-template-columns:minmax(210px,244px) minmax(0,1fr);align-items:start;gap:21px;margin-top:22px}
+nav{display:grid;gap:6px;align-content:start}nav button{display:flex;text-align:left;gap:10px;align-items:center;border-color:transparent;background:transparent;padding:.69rem .6rem;font-size:.95rem}nav button.current{background:var(--ink);color:white}nav button:hover{background:#dde6de}
+nav small{display:block;font-size:.78rem;font-weight:400}nav .current small{color:#c5e1d4}
+nav .num{font:600 .78rem/1.2 Consolas,monospace;color:var(--soft);align-self:flex-start;padding-top:3px}
+nav .current .num{color:#ffb187}nav .done{color:var(--teal);font-weight:800;margin-left:auto}nav .current .done{color:#b1ebbd}
+.toggle{display:flex;gap:5px;flex-wrap:wrap}.toggle button{font-size:.89rem;padding:.5rem .8rem}
+.track{height:5px;background:#d7e3d9;margin:8px 4px 10px;border-radius:3px;overflow:hidden}.track b{display:block;height:100%;background:var(--teal)}
+.progress{padding:0 5px}.panel{background:white;border:1px solid var(--line);border-radius:16px;padding:clamp(14px,2.25vw,27px);min-width:0}
+.eyebrow{font-size:.76rem;text-transform:uppercase;letter-spacing:.09em;color:var(--teal);font-weight:700;margin-bottom:8px}
+.badge{padding:4px 9px;font-size:.78rem;border-radius:6px;background:#eef2ec;font-weight:600;white-space:nowrap}
+.prompt{font-size:1.02rem;margin-top:.6rem;max-width:76ch}
+.illustration{display:grid;grid-template-columns:minmax(240px,1.25fr) 1fr;gap:17px;align-items:center;background:#f6f7f3;padding:12px 16px;border-radius:10px;margin:17px 0}
+.illustration svg{width:100%;height:auto;display:block;max-height:169px}
+.legend{display:flex;gap:12px;flex-wrap:wrap;align-items:center}.dot{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:6px}
+.listen{margin-top:12px;margin-bottom:14px;border-left:3px solid #d27245;padding:0 0 0 .82rem}
+.listen b{color:var(--orange)}.steps{padding-left:1.3em;margin:12px 0}.steps li+li{margin-top:5px}
+.compare{display:grid;grid-template-columns:1fr 1fr;gap:13px;margin-top:16px}
+.arm{--code:var(--teal);min-width:0;border:1px solid var(--line);border-top:3px solid var(--code);padding:10px 13px 12px;border-radius:10px}.arm.c{--code:var(--blue)}.arm h3{color:var(--code)}
+.arm .fields{grid-template-columns:repeat(auto-fit,minmax(min(122px,100%),1fr));margin-top:9px}.arm input{width:100%}
+.speeds{display:grid;grid-template-columns:repeat(5,1fr);gap:5px;margin:9px 0}.speeds button{font-size:.95rem;padding:7px 0}.speeds small{display:block;font-size:.72rem;font-weight:400}
+.choice{margin-top:15px;display:flex;align-items:center;gap:6px;flex-wrap:wrap}.choice button{font-size:.9rem;padding:.48rem .72rem}
+.memo{display:block;margin-top:14px}.footer{margin-top:16px;border-top:1px solid var(--line);padding-top:15px;display:flex;justify-content:space-between;gap:9px;flex-wrap:wrap}
+.report{margin-top:20px}.report textarea{font:14px/1.48 Consolas,monospace;padding:15px;background:#f8faf7;min-height:245px}
+#status{margin-top:8px;min-height:21px}.quiet{font-weight:400;color:var(--soft);font-size:.82rem;padding:12px 0}
+#printable{display:none} .sr{position:absolute;clip-path:inset(100%);height:1px;width:1px;overflow:hidden}
+@media(max-width:860px){.shell{grid-template-columns:1fr;gap:12px}nav{display:flex;overflow-x:auto;scrollbar-width:thin;padding:0 0 6px}nav button{min-width:162px;padding:9px 8px}nav small{display:none}.illustration{grid-template-columns:1fr 1fr}}
+@media(max-width:640px){.illustration{grid-template-columns:1fr;gap:7px}.compare{grid-template-columns:1fr}.intro{gap:16px}main{padding:18px 12px}.setup summary span{display:block;margin:.4rem 0 0 0}header{padding:10px 12px;gap:8px}.logo{display:none}.brand{font-size:.9rem}.brand small{font-size:.76rem}.footer button{font-size:.9rem}.buttonRow{margin-top:9px}}
+@media print{body{font-size:10.5pt;color:#111;background:white}header,.intro,.shell,.report,.quiet,.toggle,.fields,#status{display:none !important}main{padding:0}.setup{padding:0;margin:4px 0}.setup summary{display:none}.setup ol{margin:6px 0}.setup .note{display:none}#printable{display:block}.card{break-inside:avoid;border-top:1px solid #555;padding:.6em 0}.card p{margin-top:.35em}h2{font-size:14pt}.written{white-space:pre-wrap;overflow-wrap:anywhere}}
+</style>
+</head>
+<body>
+<header>
+ <div class="logo" aria-hidden="true"><i style="--h:24%"></i><i style="--h:62%"></i><i style="--h:95%"></i><i style="--h:46%"></i><i style="--h:78%"></i><i style="--h:34%"></i></div>
+ <div class="brand">PitchtoMidiEngine<small>Focus 0.6.0 &nbsp; / &nbsp; Clarity 0.5.0</small></div>
+ <button id="viewReport">My feedback</button>
+</header>
+<main>
+ <div class="intro"><div><h1>Home play test</h1><p class="small">One guitar, one patch, two trackers. Start with the sound you know.</p></div>
+  <div class="toggle" role="group" aria-label="Test length"><button id="quick" aria-pressed="true">Quick · 6 min</button><button id="full" aria-pressed="false">Full · 18 min</button></div>
+ </div>
+ <details class="setup" id="setup">
+  <summary>Setup in Live <span>v0.6 Set &nbsp;·&nbsp; Input 2 &nbsp;·&nbsp; Mute &nbsp;·&nbsp; +0 dB &nbsp;·&nbsp; 16 ms &nbsp;·&nbsp; Channel bends</span></summary>
+  <ol>
+   <li>Start at low monitoring volume. Open <b>PitchtoMidiEngine v0.6.als</b> from the v0.6 Project in Music. Use your home interface’s clean guitar input. The template uses mono 2. Both tracks monitor <b>In</b> for live playing. Turn off duplicate dry monitoring if it masks the synth.</li>
+   <li>Keep the short-release Surge XT sound, MPE member range ±48 semitones and the same sample rate, buffer, pickup, gain and guitar volume for both trackers. Leave clean headroom when you hit hard. Note any clipping or unusually low input. If you change guitar level, try both trackers again at the new level.</li>
+   <li>Open the DI device with the wrench. After each phrase, mute all strings and let the sound die before changing <b>Tracker</b>. Use <b>Focus</b> and <b>Clarity (v0.5)</b> inside this Set. Switching clears active notes. Alternate who goes first as shown. No need to arm or start Live for live play.</li>
+   <li>If a clean DI clip is already available, use a copy of the Set. Put the clip before the tracker, switch DI monitoring to Off for clip playback, keep synth monitoring In and replay the same range twice. Restore DI monitoring In for live feel. Keep playback and live comments separate. No recordings to send.</li>
+  </ol>
+  <div class="fields" id="session">
+   <label>Home interface<input id="interface" placeholder="Model and input" maxlength="80"></label>
+   <label>Sample rate (Hz)<input id="rate" inputmode="numeric" placeholder="e.g. 48000" maxlength="8"></label>
+   <label>Buffer (samples)<input id="buffer" inputmode="numeric" placeholder="e.g. 64" maxlength="6"></label>
+   <label>How you listened<select id="method"><option value="">Choose if useful</option><option>Live</option><option>Same DI playback</option><option>Both</option></select></label>
+   <label>Guitar and pickup<input id="guitar" placeholder="Pickup, input level" maxlength="100"></label>
+   <label>Sustainer setting<input id="sustain" placeholder="Mode and intensity" maxlength="100"></label>
+   <label>Surge XT sound<select id="release"><option>Short release</option><option>Original Release</option><option>Other, see notes</option></select></label>
+   <label>First tracker<select id="first"><option>Focus</option><option>Clarity</option></select></label>
+  </div>
+  <p class="small" style="margin-top:12px">New Standard Tuning, lowest to highest, with A4 = 440 Hz. Pitch names use C4 = MIDI 60. Live may display names an octave lower. Use the string and fret references.</p>
+  <p class="small">6 · C2 (36, 65.41 Hz) &nbsp; 5 · G2 (43, 98.00 Hz) &nbsp; 4 · D3 (50, 146.83 Hz) &nbsp; 3 · A3 (57, 220.00 Hz) &nbsp; 2 · E4 (64, 329.63 Hz) &nbsp; 1 · G4 (67, 392.00 Hz)</p>
+ </details>
+ <div class="shell">
+  <div><div class="progress"><div class="split"><h3>Tests</h3><span id="counter" class="small" aria-live="polite"></span></div><div class="track"><b id="meter"></b></div></div>
+  <nav id="nav" aria-label="Test selection"></nav></div>
+  <article id="stage" class="panel" aria-labelledby="title"></article>
+ </div>
+ <details class="panel report" id="report">
+  <summary>Your feedback <span>Copy just the tests you tried</span></summary>
+  <p class="small" style="margin-top:12px">Anything you mark or enter here stays in this tab. Copy your notes before closing or reloading. If you tried both lengths, the summary includes all tests you filled in.</p>
+  <label class="memo">What felt most different or got in the way?<textarea rows="2" id="verdict" placeholder="Which version would you actually use? What would you keep from the other one?" maxlength="2400"></textarea></label>
+  <div class="toolbar" style="margin-top:14px"><h3>Ready to paste into chat</h3>
+   <div class="buttonRow"><button id="print">Print sheet</button> <button id="copy" class="primary">Copy notes</button></div>
+  </div>
+  <textarea id="output" aria-label="Feedback summary" rows="10" readonly></textarea>
+  <p id="status" role="status" class="small"></p>
+ </details>
+ <p class="quiet">This local worksheet never listens, controls Live or sends your notes anywhere. Leave untried tests blank. Use 0 if you heard no error. Copy your notes before closing or refreshing.</p>
+ <div id="printable"></div>
+</main>
+<script>
+"use strict";
+const $ = id => document.getElementById(id);
+const notes = {
+ low:[6,0,"C2",36,"65.41"],oct:[5,5,"C3",48,"130.81"],twelfth:[4,5,"G3",55,"196.00"],
+ a:[5,1,"G♯2",44,"103.83"],b:[4,2,"E3",52,"164.81"],c:[4,6,"G♯3",56,"207.65"],
+ up:[1,2,"A4",69,"440.00"]
+};
+const tests = [
+ {key:"solo",tab:"Low C",time:"2 min",quick:true,title:"Can one C stay one note?",
+  goal:"Mute strings 1–5. Use an open low C on string 6. Keep your picking hand clear of the ringing string.",
+  diagram:["low"],caption:"One open string. A change in brightness is fine. A new attack, a jump in pitch or a second synth note is the fault.",
+  do:["Try it once with the sustainer off. With it on, repeat three times per tracker. Let each strike bloom for 8–12 seconds, then mute it firmly.",
+      "Try the sustainer setting that used to cause trouble. Count only the three sustainer-on holds per tracker."],
+  hear:"A high note arriving after the pick, a bass note cutting out, or an audible tail after the mute. Note whether the bass stayed underneath the high sound.",
+  fields:["Extra notes / 3 holds","Early cuts / 3 holds"],hint:"Which harmonic or interval? About how many seconds after the pick? Did it happen with the sustainer off?"},
+ {key:"upper",tab:"Two strings",time:"2 min",quick:true,title:"Add a real octave or fifth",
+  goal:"Keep C2 going with the sustainer on. Add only one of the marked upper notes per pass. Start with G3, then try C3.",
+  diagram:["low","twelfth","oct"],caption:"G3 is an octave plus a fifth above C2. C3 is the octave. Use one upper string at a time.",
+  do:["Wait about three seconds, add the upper note softly and let both ring for another three seconds. Mute the upper string first and listen to the bass alone.",
+      "Repeat with the bass muted first. Try both orders with each upper note. If a soft pick fails, repeat once at normal strength."],
+  hear:"Count a miss only when the upper never starts. If G3 starts but fades before its mute, note roughly when it vanished. Also listen for a bass cut or a hanging note.",
+  fields:["Missed G3 / 2","Missed C3 / 2","Bass cut / 4"],hint:"Did the upper disappear after 1, 2 or 3 seconds? Which note survived the first mute? Did a stronger pick help?"},
+ {key:"entry",tab:"Chord to run",time:"1 min",quick:true,title:"Does the first pick get through?",
+  goal:"Use a familiar complex chord that tracked well in v0.5. Aim for the same shape, position and dynamic on both passes.",
+  do:["Let the chord ring, then pick three distinct notes over its tail. Try three transitions per tracker, including one quiet first pick.",
+      "Mute the chord before the run once as a control. Hold the same chord alone, then damp its notes one at a time."],
+  hear:"Count missed first picks with the chord ringing. Listen for a chord tone that vanishes at the first pick or survives after you damp it.",
+  fields:["First pick lost / 3","Chord cuts / 3"],hint:"Which chord and string? Was the beginning easier with the chord muted?"},
+ {key:"cross",tab:"Ringing overlap",time:"1 min",quick:true,title:"Do two upper strings stay separate?",
+  goal:"Hold an open C2. Pick G♯2 on string 5, then E3 on string 4 in quick succession. Compare a short overlap with a deliberate mute.",
+  diagram:["low","a","b"],caption:"Keep the low C sounding. Let string 5 ring through the next pick, then repeat with string 5 muted at that pick.",
+  do:["Try once with a short overlap and once muting the first string at the next pick. Do this slowly, then faster. Let the bass ring until the end of each pass.",
+      "Optional second shape. Start on string 4 fret 6, G♯3 (56, 207.65 Hz), then string 5 fret 5, C3 (48, 130.81 Hz)."],
+  hear:"A stray re-pick, a new pitch or a missing second note. Does it only happen when the first upper string keeps ringing?",
+  fields:["Extras in 2 overlaps","Extras in 2 mutes"],hint:"Describe the optional shape separately. Did a new note appear or did the old note disappear?"},
+ {key:"picking",tab:"Rapid picking",time:"3 min",title:"Find the fastest clean repeat",
+  goal:"Pick one fretted note in even sixteenths. Use the short-release Set, slacken your fretting pressure to stop the sound, and leave clear gaps between groups.",
+  do:["Use Live’s metronome if helpful. Try two groups of eight strokes at each comfortable speed, then try alternating strings at your limit.",
+      "Mark the fastest tempo where both groups have eight clear attacks and no extra notes. If one tracker fails, try the same speed again with the order reversed."],
+  speed:true,hear:"Does the first stroke arrive but the rest merge, or are there separate wrong notes? A short attack can be correct even when the synth release fills the gap.",
+  fields:["Same pitch · bpm","Crossing · bpm"],hint:"At the first difficult speed, how many attacks did you hear out of eight? Which string and fret?"},
+ {key:"balance",tab:"Fast over bass",time:"3 min",title:"Play quickly over a held bass",
+  goal:"Use a speed you can repeat cleanly on one string. Keep C2 ringing underneath, then alternate two fretted upper notes.",
+  do:["Play one group of eight picks at normal strength. Play eight more softly with the bass ringing at the same level. Count misses in that soft group.",
+      "Repeat without the bass. Leave one clear gap after the final stroke and listen for the mute.",
+      "Over C2, try three separate picks on string 5 fret 1, then a new test at fret 3 and another at fret 4. Note which fret gives all three starts."],
+  hear:"A missed upper note, extra bass re-attack, stuck note or two strokes that blur into one. Compare this to the same speed without the low string.",
+  fields:["Clean · bpm","Soft misses / 8"],hint:"Tempo, strings and starts out of three at frets 1, 3 and 4. Did removing the bass help?"},
+ {key:"motion",tab:"Bends and stops",time:"3 min",title:"Keep the bass steady while bending",
+  goal:"Hold low C and add A4 on string 1. Bend just A4 up a whole tone if comfortable, then bring it back without picking again.",
+  diagram:["low","up"],caption:"Target B4 (71, 493.88 Hz). The low string should not follow the bend. A smaller bend is also useful.",
+  do:["Repeat slowly. Stop either note first. Try a familiar high-fret bend alone at both normal and soft strength.",
+      "Finish with a firm all-string mute followed by ordinary hand movement. Check for hanging tones, new notes from the handling noise and a clean restart."],
+  hear:"Pitch steps or jumps, an extra attack, the neighbour moving, or the high note disappearing even on a strong pick.",
+  fields:["Pitch jumps","False starts"],hint:"String, fret, approximate bend and which note moved. Was the failure only on softer picks?"},
+ {key:"feel",tab:"Level and feel",time:"3 min",title:"Separate tracking from monitoring delay",
+  goal:"Keep both trackers on the same home interface and buffer. Play a short, familiar line live and compare the response to any existing DI playback.",
+  do:["Try normal and soft playing with fixed gain. If both struggle only when quiet, note the input level. If useful, compare a lower clip gain on the same DI clip, then restore it.",
+      "Only if your setup is stable, repeat both trackers one buffer size smaller. Record the sizes and any clicks or dropouts. Restore your normal settings.",
+      "If the sound blurs, try Original Release as a separate comparison. Keep its release identical within that pair."],
+  hear:"Describe the difference between late, missed, doubled and smeared notes. Rate live feel from 1 (hard to play) to 5 (immediate).",
+  fields:["Live feel / 5","Playback / 5"],hint:"Rate and buffer, clean input level, dry monitoring, and whether the same problem is audible on playback."}
+];
+
+const names=["Focus","Clarity"], answers=["Focus","Clarity","Tied","Unclear"];
+const states=Object.fromEntries(tests.map(t=>[t.key,{winner:"",memo:"",Focus:t.fields.map(()=>""),Clarity:t.fields.map(()=>"")}]));
+const settings={interface:"Interface",rate:"Rate (Hz)",buffer:"Buffer (samples)",guitar:"Guitar",sustain:"Sustainer",method:"Listening",release:"Sound",first:"Started with"};
+let showAll=false, selected=tests[0];
+const visible=()=>tests.filter(t=>showAll||t.quick);
+const order=t=>(tests.indexOf(t)+names.indexOf($("first").value))%2?["Clarity","Focus"]:names;
+function used(a){return !!(a.winner||a.memo.trim()||[...a.Focus,...a.Clarity].some(v=>v.trim()!==""))}
+function esc(s){return String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]))}
+function subtitle(arm){return arm==="Focus"?"v0.6":"v0.5"}
+function summary(){
+ const result=["PitchtoMidiEngine · Home comparison","Focus 0.6.0 vs Clarity 0.5.0"];
+ for(const [id,label] of Object.entries(settings)){
+  const v=$(id).value.trim();
+  if(v) result.push(label+" — "+v);
+ }
+ for(const t of tests){
+  const a=states[t.key];
+  if(!used(a))continue;
+  result.push("",t.tab+" · "+(a.winner||"No preference marked"));
+  for(const arm of order(t)){
+   const values=t.fields.flatMap((label,i)=>a[arm][i].trim()?[label+" = "+a[arm][i].trim()]:[]);
+   if(values.length) result.push(arm+" — "+values.join(", "));
+  }
+  if(a.memo.trim())result.push(a.memo.trim());
+ }
+ const last=$("verdict").value.trim();
+ if(last)result.push("","Overall — "+last);
+ return result.join("\n");
+}
+function update(){
+ const inView=visible(), count=inView.filter(t=>states[t.key].winner).length;
+ $("counter").textContent=count+" of "+inView.length+" rated";
+ $("meter").style.width=(100*count/inView.length)+"%";
+ $("output").value=summary();$("status").textContent="";
+ for(const t of inView){
+  const flag=$("flag-"+t.key);
+  if(flag)flag.textContent=states[t.key].winner?"✓":used(states[t.key])?"•":"";
+ }
+}
+function diagram(t){
+ if(!t.diagram)return "";
+ const map=t.diagram.map(k=>notes[k]);
+ const labels=map.map(([s,f,n,m,h])=>n+" on string "+s+", "+(f?"fret "+f:"open")+", MIDI "+m+", "+h+" Hz");
+ const svg=['<svg viewBox="0 0 322 155" role="img" aria-label="'+esc(labels.join(". "))+'">'];
+ const pitches=["G4","E4","A3","D3","G2","C2"];
+ for(let f=0;f<=5;f++){
+  const x=72+48*f;
+  svg.push('<path d="M'+x+' 26V141" stroke="#9facab" stroke-width="'+(f?1:3)+'"/>');
+  svg.push('<text x="'+(f?x-24:51)+'" y="15" font-size="11" fill="#45605b" text-anchor="middle">'+(f||"Open")+'</text>');
+ }
+ for(let index=0;index<6;index++){
+  const y=26+index*23;
+  svg.push('<text x="0" y="'+(y+4)+'" font-size="11" fill="#38534c">'+(index+1)+' '+pitches[index]+'</text>');
+  svg.push('<path d="M72 '+y+'H312" stroke="#8b9e99" stroke-width="'+(.85+.18*index)+'"/>');
+ }
+ map.forEach(([s,f,n],i)=>{
+  const x=f?48+48*f:51, y=26+(s-1)*23;
+  svg.push('<rect x="'+(x-16)+'" y="'+(y-10)+'" width="32" height="20" rx="9" fill="'+(i?"#a83c17":"#006955")+'"/>');
+  svg.push('<text x="'+x+'" y="'+(y+4)+'" font-size="11" font-weight="700" fill="white" text-anchor="middle">'+n+'</text>');
+ });
+ svg.push('</svg>');
+ return '<div class="illustration"><div>'+svg.join("")+'</div><div><p class="small">'+esc(t.caption)+'</p><p class="small">'+map.map(([s,f,n])=>'<b>'+n+'</b> · string '+s+(f?', fret '+f:', open')).join('<br>')+'</p></div></div>';
+}
+function showNav(){
+ const a=visible();
+ let html="";
+ a.forEach((t,i)=>{
+  html+='<button data-pick="'+t.key+'" '+(t===selected?'class="current" aria-current="step"':'')+'><span class="num">'+String(i+1).padStart(2,"0")+'</span><span>'+t.tab+'<small>'+t.time+'</small></span><span class="done" id="flag-'+t.key+'"></span></button>';
+ });
+ $("nav").innerHTML=html;
+ $("quick").setAttribute("aria-pressed", String(!showAll));
+ $("full").setAttribute("aria-pressed", String(showAll));
+ const current=$("nav").querySelector(".current");
+ if(current && $("nav").scrollWidth>$("nav").clientWidth)$("nav").scrollLeft=Math.max(0,current.offsetLeft-$("nav").offsetLeft-12);
+}
+function renderArm(t, arm, ix){
+ const v=states[t.key][arm];
+ const speeds=t.speed?'<div class="speeds">'+[90,120,150,180,210].map(bpm=>'<button data-arm="'+arm+'" data-bpm="'+bpm+'" aria-label="'+arm+', set same-pitch speed to '+bpm+' bpm" aria-pressed="'+(v[0]===String(bpm))+'">'+bpm+'<small>'+Math.round(15000/bpm)+' ms</small></button>').join("")+'</div>':"";
+ return '<div class="arm '+(arm==="Focus"?"f":"c")+'"><div class="split"><h3>'+arm+' · '+subtitle(arm)+'</h3><span class="small">'+(ix?"Second":"First")+'</span></div>'+speeds+
+ '<div class="fields">'+t.fields.map((key,i)=>'<label>'+key+'<input type="text" inputmode="numeric" maxlength="20" autocomplete="off" id="field-'+arm+'-'+i+'" data-input="'+arm+'" data-index="'+i+'" aria-label="'+arm+' '+key+'" value="'+esc(v[i])+'"></label>').join("")+'</div></div>';
+}
+function draw(bring=false){
+ const t=selected, a=states[t.key], i=visible().indexOf(t);
+ showNav();
+ $("stage").innerHTML='<div class="split"><div class="eyebrow">Test '+(i+1)+' / '+visible().length+'</div><span class="badge">'+t.time+'</span></div>'+
+  '<h2 id="title" tabindex="-1">'+t.title+'</h2><p class="prompt">'+t.goal+'</p>'+diagram(t)+
+  '<ol class="steps">'+t.do.map(x=>"<li>"+x+"</li>").join("")+'</ol>'+
+  '<div class="listen"><b>Listen for</b> &nbsp;'+t.hear+'</div>'+
+  (t.speed?'<p class="small">Tap the last clean tempo for the repeated note, or enter your own. Small numbers show milliseconds per sixteenth.</p>':'')+
+  '<div class="compare">'+order(t).map((n,j)=>renderArm(t,n,j)).join("")+'</div>'+
+  '<div class="choice" role="group" aria-label="Which tracker worked better?"><b>Better result</b> '+answers.map(k=>'<button data-vote="'+k+'" aria-pressed="'+(k===a.winner)+'">'+k+'</button>').join("")+'</div>'+
+  '<label class="memo">Optional notes<textarea rows="2" id="memo" maxlength="1800" placeholder="'+esc(t.hint)+'">'+esc(a.memo)+'</textarea></label>'+
+  '<div class="footer"><button data-go="prev" '+(i?"":"disabled")+'>← Previous</button><button data-go="next" class="primary">'+(i===visible().length-1?"See feedback":"Next test →")+'</button></div>';
+ update();
+ if(bring){
+  $("title").focus({preventScroll:true});
+  if($("stage").getBoundingClientRect().top<0||$("stage").getBoundingClientRect().top>180)$("stage").scrollIntoView({block:"start"});
+ }
+}
+function openReport(){
+ update();$("report").open=true;$("report").scrollIntoView({block:"start"});
+ $("output").focus({preventScroll:true});
+}
+function mode(value){
+ showAll=value;
+ if(!visible().includes(selected))selected=tests[0];
+ draw();
+}
+function syncSpeed(arm){
+ for(const b of $("stage").querySelectorAll("[data-bpm]")){
+  if(b.dataset.arm===arm)b.setAttribute("aria-pressed",String(b.dataset.bpm===states[selected.key][arm][0]));
+ }
+}
+$("quick").addEventListener("click",()=>mode(false));
+$("full").addEventListener("click",()=>mode(true));
+$("viewReport").addEventListener("click",openReport);
+$("nav").addEventListener("click",e=>{
+ const b=e.target.closest("[data-pick]");
+ if(b){selected=tests.find(t=>t.key===b.dataset.pick);draw(true)}
+});
+$("stage").addEventListener("input",e=>{
+ const el=e.target, a=states[selected.key];
+ if(el.id==="memo")a.memo=el.value;
+ if(el.dataset.input){
+  a[el.dataset.input][+el.dataset.index]=el.value;
+  if(selected.speed)syncSpeed(el.dataset.input);
+ }
+ update();
+});
+$("stage").addEventListener("click",e=>{
+ const b=e.target.closest("button");
+ if(!b || b.disabled)return;
+ const d=b.dataset, a=states[selected.key];
+ if(d.vote){
+  a.winner=a.winner===d.vote?"":d.vote;
+  for(const x of $("stage").querySelectorAll("[data-vote]")) x.setAttribute("aria-pressed",String(x.dataset.vote===a.winner));
+  update();
+ }else if(d.bpm){
+  a[d.arm][0]=d.bpm;
+  $("field-"+d.arm+"-0").value=d.bpm;
+  syncSpeed(d.arm);update();
+ }else if(d.go){
+  const v=visible(), j=v.indexOf(selected)+(d.go==="next"?1:-1);
+  if(j===v.length)openReport();
+  else if(j>=0){selected=v[j];draw(true)}
+ }
+});
+$("session").addEventListener("input",update);
+$("first").addEventListener("change",()=>draw());
+$("verdict").addEventListener("input",update);
+$("copy").addEventListener("click",async()=>{
+ update();
+ try{
+  await navigator.clipboard.writeText($("output").value);
+  $("status").textContent="Copied. Paste the notes into chat when ready.";
+ }catch{
+  $("output").focus();$("output").select();
+  $("status").textContent="The browser blocked copying. Your notes are selected. Press Ctrl+C to copy.";
+ }
+});
+function printList(){
+ $("printable").innerHTML="<h1>Focus / Clarity · Home play test</h1><p>Open the v0.6 short-release Set. Keep the same clean input, +0 dB, 16 ms, Mute, Channel bends, buffer and sound. Dampen strings before changing Tracker. Try each pair in the order shown.</p>"+
+ visible().map((t,i)=>'<div class="card"><h2>'+(i+1)+' · '+t.title+'</h2><p>'+t.goal+'</p>'+
+ (t.diagram?'<p>'+t.diagram.map(k=>notes[k][2]+" · string "+notes[k][0]+", fret "+notes[k][1]).join(" &nbsp; / &nbsp; ")+'</p>':"")+
+ '<p>'+t.do.join(' ')+'</p><p>'+t.hear+'</p><p><b>'+t.fields.join(' · ')+'</b></p><p>'+order(t).map(n=>n+' ____________________').join(' &nbsp; ')+'</p></div>').join('')+
+ '<p class="written">'+esc(summary())+'</p>';
+}
+$("print").addEventListener("click",()=>{printList();window.print()});
+window.addEventListener("beforeprint",printList);
+draw();
+</script>
+</body>
+</html>

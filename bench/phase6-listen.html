@@ -1,0 +1,203 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; media-src 'self' file:; script-src 'unsafe-inline'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<title>Listening check · PitchtoMidiEngine P6</title>
+<style>
+:root{color-scheme:light dark;--paper:#f0f4f3;--panel:#fff;--ink:#17292e;--sub:#4c6264;--mark:#006f64;--rule:#d7e1df}
+@media(prefers-color-scheme:dark){:root{--paper:#10191b;--panel:#18272b;--ink:#f2f7f4;--sub:#b1c7cb;--mark:#67d5be;--rule:#394c4e}}
+*{box-sizing:border-box}
+body{margin:0;color:var(--ink);background:var(--paper);font:15px/1.5 "Segoe UI",system-ui,sans-serif}
+main{max-width:1000px;margin:auto;padding:clamp(16px,4vw,40px) clamp(12px,3vw,28px)}
+h1,h2,p{margin:0}
+h1{font-size:clamp(28px,3.3vw,36px);letter-spacing:-.045em}
+h2{font-size:20px;letter-spacing:-.01em}
+header p{max-width:78ch;color:var(--sub)}
+.eyebrow{font-size:12px;letter-spacing:.12em;text-transform:uppercase;font-weight:700;color:var(--mark)}
+nav{display:flex;flex-wrap:wrap;gap:6px;margin:22px 0 12px}
+nav button{flex:1 1 140px;display:grid;place-content:center;gap:2px;font-size:14px;padding:7px 6px}
+nav small{color:var(--sub)}
+button,textarea{font:inherit;border:1px solid var(--rule);border-radius:8px;color:var(--ink);background:var(--panel);padding:8px 12px}
+button,summary{cursor:pointer}
+[aria-pressed="true"]{color:var(--mark);border-color:var(--mark);font-weight:700}
+[aria-pressed="true"] span::before{content:"✓ "}
+textarea{resize:vertical;width:100%;margin-top:6px;min-height:66px}
+section{background:var(--panel);border-radius:16px;padding:clamp(14px,2.7vw,26px)}
+.meta,.note{color:var(--sub);font-size:13px}
+.meta{font-variant-numeric:tabular-nums}
+.track{display:grid;grid-template-columns:55px 1fr minmax(200px,320px);align-items:center;gap:12px;border-top:1px solid var(--rule);padding:14px 0}
+.track h3{font-size:21px;color:var(--mark);margin:0}
+.track label{font-size:14px}
+.track label+label{margin-left:14px}
+.track input{accent-color:var(--mark)}
+audio{width:100%;height:44px;max-width:470px}
+.di{display:flex;gap:17px;align-items:center;flex-wrap:wrap;padding:16px 0}
+.guide{margin-top:4px}
+.results{padding-top:12px;border-top:1px solid var(--rule);margin-top:12px}
+.results p{margin:5px 0}
+.results h2{margin-top:12px}
+.progress{display:flex;align-items:center;gap:8px;justify-content:flex-end;padding-top:12px}
+.progress p{margin-right:auto;color:var(--sub)}
+#ratings{font-family:Consolas,monospace;min-height:140px}
+button:disabled{opacity:.5;cursor:default}
+details{margin-top:22px}
+summary{font-weight:600}
+footer{padding-top:18px;color:var(--sub);font-size:13px}
+[hidden]{display:none!important}
+@media(max-width:760px){
+  .track{grid-template-columns:32px minmax(0,1fr)}
+  .flags{grid-column:1/-1}
+  button{min-height:44px}
+  .track label{display:inline-block;min-height:36px;font-size:15px}
+  .track label+label{margin-left:7px}
+  .di{gap:5px}
+  textarea{font-size:16px}
+}
+</style>
+</head>
+<body>
+<main>
+<header>
+  <p class="eyebrow">Session B &nbsp; / &nbsp; Private player check</p>
+  <h1>Which take feels playable?</h1>
+  <p>Start at a low monitoring level. Compare each guitar passage with four versions through the same Surge XT sound. One version repeats exactly. Mark any problems before choosing a favourite.</p>
+  <p id="plan"></p>
+</header>
+<nav id="passages" aria-label="Guitar passages"></nav>
+<div id="parts"></div>
+<div class="progress">
+  <p id="position" aria-live="polite"></p>
+  <button type="button" id="prev">Previous</button>
+  <button type="button" id="next">Next</button>
+</div>
+<details id="sheet">
+  <summary>Review or copy my ratings</summary>
+  <p class="note">Select and copy this text to keep your own local record. The letters remain anonymous.</p>
+  <textarea id="ratings" spellcheck="false" readonly aria-label="Blind ratings"></textarea>
+</details>
+<details id="reveal">
+  <summary>Reveal all trackers and repeats</summary>
+  <div class="results" id="key"></div>
+</details>
+<footer>
+  <p>These excerpts use existing recordings and first-pass delivery times. Each combination of tracker and sound uses one gain across all excerpts. The internal synth route excludes interface delay. Three-millisecond fades protect crop edges.</p>
+  <p>Notes stay on this page while it is open. Nothing is submitted or saved. Use the separate player Set for a live check.</p>
+</footer>
+</main>
+<script type="application/json" id="trials"><!--LISTEN_JSON--></script>
+<script>
+"use strict";
+const byId=id=>document.getElementById(id);
+const trials=JSON.parse(byId("trials").textContent);
+const names={p6:"P6 Ensemble",mg3:"MIDI Guitar 3",v01:"v0.1 Joint"};
+const parts=[],buttons=[],players=[],choices=[];
+const sounds={short:"Short release",pad:"Sustained pad"};
+const dual=trials.some(t=>t.patch==="pad");
+let index=0;
+byId("plan").textContent=dual?"The first six trials cover all passages. The next six repeat them with a different envelope and a new order.":"";
+function tag(parent,name,text,cls){
+  const e=document.createElement(name);
+  if(text)e.textContent=text;
+  if(cls)e.className=cls;
+  parent.append(e);
+  return e;
+}
+function player(host,i,id){
+  const audio=tag(host,"audio");
+  audio.controls=true;
+  audio.preload="none";
+  audio.volume=.4;
+  audio.setAttribute("aria-label","Passage "+i+" · "+(id==="R"?"Guitar input":id));
+  audio.src=i+"-"+id+".wav";
+  audio.addEventListener("play",()=>players.forEach(other=>{if(other!==audio)other.pause()}));
+  players.push(audio);
+}
+function select(i){
+  if(i<0||i>=trials.length)return;
+  index=i;
+  for(const audio of players)audio.pause();
+  parts.forEach((p,j)=>{
+    p.hidden=j!==i;
+    buttons[j].setAttribute("aria-pressed",String(i===j));
+  });
+  byId("prev").disabled=i===0;
+  byId("next").disabled=i===trials.length-1;
+  byId("position").textContent="Trial "+(i+1)+" of "+trials.length;
+}
+byId("prev").addEventListener("click",()=>select(index-1));
+byId("next").addEventListener("click",()=>select(index+1));
+function ratings(){
+  byId("ratings").value=trials.map((t,j)=>{
+    const answers=choices[j],lines=[(j+1)+" · "+t.title+" · "+sounds[t.patch]];
+    for(const id of "ABCD"){
+      const flags=Object.keys(answers[id]).filter(k=>answers[id][k].checked);
+      if(flags.length)lines.push(id+"  "+flags.join(", "));
+    }
+    if(answers.tie.checked)lines.push("Tie or none");
+    const note=answers.note.value.trim();
+    if(note)lines.push(note);
+    if(lines.length===1)lines.push("No rating");
+    return lines.join("\n");
+  }).join("\n\n");
+}
+byId("sheet").addEventListener("toggle",ratings);
+byId("parts").addEventListener("input",ratings);
+trials.forEach((t,j)=>{
+  const i=j+1;
+  const answers={};
+  choices.push(answers);
+  const b=tag(byId("passages"),"button");
+  tag(b,"span",i+" · "+t.title);
+  if(dual)tag(b,"small",sounds[t.patch]);
+  b.type="button";
+  b.addEventListener("click",()=>select(j));
+  buttons.push(b);
+  const part=tag(byId("parts"),"section");
+  part.id="passage-"+i;
+  b.setAttribute("aria-controls",part.id);
+  parts.push(part);
+  tag(part,"p",t.card+" · "+t.start.toFixed(2)+"–"+t.end.toFixed(2)+" seconds · "+sounds[t.patch],"meta");
+  tag(part,"h2",t.title);
+  tag(part,"p",t.hint,"guide");
+  const ref=tag(part,"div",null,"di");
+  tag(ref,"strong","Guitar DI");
+  player(ref,i,"R");
+  for(const id of "ABCD"){
+    answers[id]={};
+    const r=tag(part,"div",null,"track");
+    tag(r,"h3",id);
+    player(r,i,id);
+    const flags=tag(r,"div",null,"flags");
+    for(const text of ["Late","Stray","Miss","Cut","Pick"]){
+      const lab=tag(flags,"label");
+      const input=tag(lab,"input");
+      answers[id][text]=input;
+      input.type=text==="Pick"?"radio":"checkbox";
+      if(input.type==="radio")input.name="choice-"+i;
+      input.setAttribute("aria-label",id+" · "+(text==="Pick"?"Favourite":text));
+      tag(lab,"span",text);
+    }
+  }
+  const tie=tag(part,"label");
+  answers.tie=tag(tie,"input");
+  answers.tie.type="radio";
+  answers.tie.name="choice-"+i;
+  tag(tie,"span","Tie or none");
+  tag(part,"p","Use Pick to mark a favourite. Add timestamps for any late, stray, missing or cut notes.","note");
+  const notes=tag(part,"label","Notes, timestamps and confidence");
+  const area=tag(notes,"textarea");
+  answers.note=area;
+  area.rows=2;
+  area.autocomplete="off";
+  area.spellcheck=false;
+  const ids=Object.keys(t.key);
+  const pair=ids.filter(a=>ids.some(b=>b!==a&&t.key[a]===t.key[b]));
+  tag(byId("key"),"h2",i+" · "+t.title+" · "+sounds[t.patch]);
+  tag(byId("key"),"p",ids.map(k=>k+"  "+names[t.key[k]]).join("  /  ")+"  ·  Repeat "+pair.join(" + "));
+});
+select(0);
+</script>
+</body>
+</html>

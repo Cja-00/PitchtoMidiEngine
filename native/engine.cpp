@@ -2,6 +2,7 @@
 #include "chords.hpp"
 #include "attacks.hpp"
 #include "duet.hpp"
+#include "poly.hpp"
 
 namespace pitch {
 // Host-independent Phase 4 tracker. All arrays, including the six voice
@@ -12,6 +13,7 @@ struct Engine::Core {
     Chords chords;
     Bass bass;
     Duet duet;
+    Poly poly;
     Buffer<4096> history{};
     Buffer<64> filter{};
     Buffer<41> taps{};
@@ -22,7 +24,7 @@ struct Engine::Core {
     Tick time=0,prev=0,hop=1,rise=never;
     double proposal=0;
     void prepare(int sr){
-        rate=sr;sp.prepare(sr*.25);search.prepare(sp.r);chords.prepare();
+        rate=sr;sp.prepare(sr*.25);search.prepare(sp.r);chords.prepare();poly.prepare(sr);
         double sum=0;
         for(int j=0;j<=40;j++){
             double x=j-20;
@@ -36,7 +38,7 @@ struct Engine::Core {
         history.fill(0);filter.fill(0);std::fill_n(released,128,never);
         size=cursor=confirm=target=0;
         time=prev=0;hop=1;rise=never;
-        chords.previous=never;bass.reset();duet.reset();
+        chords.previous=never;bass.reset();duet.reset();poly.reset();
     }
     int nextID(){serial=serial>=0x7ffffff0?1:serial+1;return serial;}
     int samples(int ms)const{return rnd(rate*.001*ms);}
@@ -52,7 +54,7 @@ struct Engine::Core {
         while(ch<=7&&(mask&(1<<ch)))++ch;
         Voice& v=voices[size];waves[size].fill(0);size++;
         v={};v.id=nextID();v.ch=ch;v.key=key;v.value=word(pitch,key);v.pitch=pitch;v.shape=shape;
-        v.level=level;v.born=u();v.rel=rel;v.dual=dual;v.predicted=advanced;
+        v.attackLevel=v.level=level;v.born=u();v.rel=rel;v.dual=dual;v.predicted=advanced;
         out.add(Bend,ch,v.value,0,v.id);out.add(On,ch,key,velocity(level),v.id);
     }
     void off(Batch& out,int i){
@@ -63,7 +65,7 @@ struct Engine::Core {
     }
     void renew(Batch& out,Voice& v,double level){
         out.add(Off,v.ch,v.key,0,v.id);out.add(Bend,v.ch,8192,0,v.id);
-        v.struck=u();v.id=nextID();confirm=0;
+        v.struck=u();v.id=nextID();v.attackLevel=level;confirm=0;
         out.add(Bend,v.ch,v.value,0,v.id);out.add(On,v.ch,v.key,velocity(level),v.id);
     }
     Correction lock(Voice& v,const double* x,int dt){
@@ -74,6 +76,32 @@ struct Engine::Core {
         double shift=wrap(phase-v.prev-w*dt);v.prev=phase;
         double delta=12*std::log2(max(.8,1+shift/(w*dt)));
         return {z.amp()/v.initial,clip(.28*delta,-.06,.06),true};
+    }
+    // Offline solo retention control. Update a rolling waveform in
+    // the old phase coordinates.
+    void refresh(Voice& v,const double* x,double step){
+        auto seen=cycle(x,128/step);
+        for(int j=0;j<128;j++){
+            double target=sample(seen,j-v.phase)/v.gain;
+            v.shape[j]+=.12*(target-v.shape[j]);
+        }
+    }
+    // Follow coherent phase increments independently of template phase.
+    // In a pair exclude every order the upper voice could explain.
+    Correction partials(const Voice& v,const double* x,double upper=0)const{
+        double f=hz(v.pitch);
+        int n=rnd(clip(2.5*sp.r/f,.016*sp.r,.032*sp.r)),lag=sp.samples(6);
+        double total=0,moment=0;
+        for(int h=1;h<=6&&h*f<.41*sp.r;h++){
+            if(upper>0&&abs(h*f-upper*rnd(h*f/upper))<max(20.,.027*h*f))continue;
+            double w=tau*h*f/sp.r;
+            auto a=sp.project(x,n,w)*(1./(n-1)),b=sp.project(x-lag,n,w)*(1./(n-1));
+            double phase=wrap((a*b.conj()).phase()-lag*w);
+            double delta=12*std::log2(clip(1+phase/(lag*w),.75,1.25));
+            if(abs(delta)>.65)continue;
+            total+=2*a.power();moment+=2*a.power()*delta;
+        }
+        return {std::sqrt(total)/max(1.e-8,v.level),clip(.25*moment/max(total,1.e-15),-.075,.075),true};
     }
     void follow(const double* x,int dt,int span,double level,PairDecision pair,const Options& opt,Batch& out){
         for(int i=0;i<size;){
@@ -110,14 +138,40 @@ struct Engine::Core {
             }
             if(c.release){off(out,i);continue;}
             if(c.gain<0&&(v.dual||sp.r/hz(v.key)<12))c=lock(v,x,dt);
+            if(opt.retention==Retention::Partials&&size==1&&u()-v.born>=samples(24))c=partials(v,x);
             if(c.gain>=0)estimated=c.gain;
-            bool protect=(paired&&pair.keep)||(!i&&pair.bassPresent)||v.protect>u();
-            if(!protect&&(estimated<.19*v.gain||estimated*v.level<opt.threshold*.35||level<opt.threshold*.25)){
+            bool rescue=false;
+            if(opt.model==Model::Coupled&&i==0&&!v.rel.k&&!v.dual){
+                // A drifting bass can decorrelate from its first cycle.
+                // Use independent partials to protect the ID and pitch,
+                // never to increase subtraction of a now stale waveform.
+                // Wait at least the duet predictor's 1.2 s horizon after
+                // either attack. Earlier intervention can merge a re-pick.
+                if(size==2&&v.pitch+6<voices[1].pitch&&
+                   u()-max(v.onset(),voices[1].onset())>samples(1200)&&
+                   level>opt.threshold&&(estimated<.22||v.gain<.22)){
+                    const auto low=partials(v,x,hz(voices[1].pitch));
+                    if(low.gain>.18){
+                        rescue=true;
+                        c=low;
+                    }else if(low.gain<.08){
+                        // With the lower orders gone, an isolated upper is
+                        // evidence for releasing the bass even at high RMS.
+                        auto remaining=search.find(x);
+                        if(remaining.err<.08&&abs(remaining.note-voices[1].pitch)<.55)estimated=0;
+                    }
+                }
+                v.supported=rescue;
+            }
+            bool protect=rescue||(paired&&pair.keep)||(!i&&pair.bassPresent)||v.protect>u();
+            bool quiet=opt.retention!=Retention::NoFloor&&(estimated*v.level<opt.threshold*.35||level<opt.threshold*.25);
+            if(!protect&&(estimated<.19*v.gain||quiet)){
                 if(v.lost==never)v.lost=u();
                 if(u()-v.lost>=samples(opt.grace)){off(out,i);continue;}
             }else{
                 v.lost=never;v.gain=clip(.75*v.gain+.25*(paired&&pair.keep?pair.gain:estimated),.01,3);
                 v.phase=std::fmod(v.phase+.55*shift,128.);
+                if(opt.retention==Retention::Adaptive&&size==1)refresh(v,x,step);
                 double delta=paired&&pair.adjust?pair.delta:c.pitch?c.delta:clip(17.31234*.045*shift/(dt*step),-.065,.065);
                 v.pitch=clip(v.pitch+delta,v.key-5,v.key+5);
                 int value=word(v.pitch,v.key);
@@ -200,6 +254,7 @@ struct Engine::Core {
                 mix[j]+=waves[i][j];
             }
         }
+        duet.study=opt.study;
         auto pair=duet.update(x,r,prev,u(),voices,size,bass,opt.selective);
         if(pair.restart&&size==1){
             birth(out,pair.pitch,cycle(x,r/hz(pair.pitch)),pair.level,{},false,true);
@@ -208,9 +263,23 @@ struct Engine::Core {
         }
         if(pair.bassStrike){
             auto& low=voices[0];
+            if(opt.study!=Study::Original){
+                low.pitch=clip(midi(r/bass.period),low.key-5,low.key+5);
+                low.value=word(low.pitch,low.key);
+            }
             renew(out,low,pair.bassLevel);low.born=u();low.lost=never;
             low.shape=cycle(x,r/hz(low.pitch));low.phase=0;low.level=pair.bassLevel;
             low.gain=1;low.protect=u()+samples(40);
+        }
+        if(pair.lowerMute&&size==2){
+            off(out,0);
+            auto& top=voices[0];
+            double period=r/hz(top.pitch);
+            top.shape=cycle(x,period);top.phase=-dt*128/period;
+            top.level=level;top.gain=1;top.lost=never;top.rel={};
+            // The old mixture still contains the departing string.
+            std::copy_n(waves[0].data(),span,mix.data());
+            pair={};
         }
         follow(x,dt,span,level,pair,opt,out);
         bool advanced=size==1&&voices[0].lost==never&&bass.predict(sp,x,prev,u(),voices[0],predicted.data(),width);
@@ -234,6 +303,10 @@ struct Engine::Core {
                     other|=abs(voices[i].pitch-q.note)<.8||voices[i].key==q.key();
                     held|=replace==voices[i].id;
                 }
+                // During recovery a bass and fifth can fit a spurious
+                // common period one octave below the struck bass.
+                if(opt.study!=Study::Original&&size==2&&pair.bassPresent&&pair.keep&&
+                   u()-voices[0].struck<samples(80)&&q.key()+12==voices[0].key)other=true;
                 if((replace||(!other&&u()-released[q.key()]>=samples(32)))&&
                    (size<6||held)&&level>=.25*old){
                     shape=cycle(z,q.p);double top=0;
@@ -291,8 +364,10 @@ struct Engine::Core {
         if((!confirm||pair.strike)&&size==2&&hop%2==0){
             auto& v=voices[1];bool attack=pair.id==v.id&&pair.strike;
             if(attack||(!pair.blockUpper&&v.rel.staggered&&v.lost==never&&v.pitch>voices[0].pitch+4&&
-               u()-v.onset()>=samples(44)&&Attacks::excited(sp,x,v,r/hz(v.pitch),u(),true)))
+               u()-v.onset()>=samples(44)&&Attacks::excited(sp,x,v,r/hz(v.pitch),u(),true))){
                 renew(out,v,attack?pair.level:v.level*v.gain);
+                if(opt.study!=Study::Original&&attack&&duet.fitted)duet.owner=duet.state.id=v.id;
+            }
         }
     }
     void push(double sample,const Options& o,Batch& out){
@@ -302,7 +377,24 @@ struct Engine::Core {
             for(int j=0;j<41;j++)y+=taps[j]*filter[(time-1-j)&63];
             history[cursor]=history[2048+cursor]=y;cursor=(cursor+1)&2047;
         }
-        if(time==(rate*hop+250)/500){advance(o,out);hop++;}
+        if(time==(rate*hop+250)/500){
+            if(o.model==Model::Legacy)advance(o,out);
+            else{
+                poly.log=o.decisions;
+                if(o.proposals)*o.proposals=Proposals{time-1};
+                if(o.model==Model::Coupled){
+                    Batch proposals;
+                    Options evidence=o;
+                    evidence.selective=true;evidence.study=Study::Relative;
+                    advance(evidence,proposals);
+                    if(o.proposals)for(int i=0;i<size;i++)if(voices[i].onset()==u())
+                        o.proposals->wave|=Proposals::bit(voices[i].key);
+                    poly.couple(sp,history.data()+2048+cursor,voices,size,time-1,o.threshold,out,serial);
+                }
+                poly.step(sp,history.data()+2048+cursor,time,o,out,serial);
+            }
+            hop++;
+        }
     }
 };
 Engine::Engine():state(new Core){}

@@ -1,0 +1,55 @@
+<style>
+#buffers summary{color:var(--now)}
+#buffers p{margin:10px 0}
+#buffers table{font-size:14px}
+#buffers td{font-variant-numeric:tabular-nums}
+#buffers .chosen{background:var(--tint)}
+#buffers .rail{height:5px;margin:4px 0 0;min-width:90px}
+#buffers th small{display:block;font-weight:400}
+</style>
+<details id="buffers">
+  <summary>Compare buffer sizes at this deadline</summary>
+  <p id="compareScope"></p>
+  <div class="scroll">
+    <table aria-describedby="bufferHelp">
+      <thead><tr><th scope="col">Measurement</th>
+        <th scope="col" class="prior">Articulate<small>On time</small></th>
+        <th scope="col" class="now">Clarity<small>On time</small></th>
+        <th scope="col">Articulate<small>Median delay</small></th>
+        <th scope="col">Clarity<small>Median delay</small></th>
+      </tr></thead>
+      <tbody id="clockRows"></tbody>
+    </table>
+  </div>
+  <p class="muted" id="bufferHelp">Measured passes include wake and processing time. Projected passes assume each block finishes on time. Requested offset shows where the plugin places the event in its block. None includes the interface or synth. Delays use matches only.</p>
+</details>
+<script>
+const clockLabels=/*CLOCKS*/;
+function compareBuffers(mode){
+  const ids=new Set(notes.map(n=>n.id));
+  text('compareScope',notes.length+' attacks in this passage · '+limit+' ms deadline · 48 kHz');
+  el('clockRows').innerHTML=Object.entries(clockLabels).map(([id,name])=>{
+    const group=data[id].flatMap(c=>c.items).filter(n=>ids.has(n.id));
+    if(group.length!==ids.size)throw Error('Mismatched attacks');
+    const results=arms.map((_,i)=>group.map(n=>n.results[i]));
+    const bars=results.map((arm,i)=>{
+      const n=arm.filter(good).length;
+      return '<td class="'+colors[i]+'" data-count="'+n+'">'+n+' / '+arm.length+
+        '<div class="rail" aria-hidden="true"><span style="width:'+(100*n/arm.length)+'%"></span></div></td>';
+    });
+    const delays=results.map(arm=>{
+      const t=arm.filter(r=>r.hit).map(r=>Math.max(0,r.ms)).sort((a,b)=>a-b);
+      const m=t.length;
+      return '<td>'+(m?ms((t[Math.floor((m-1)/2)]+t[Math.floor(m/2)])/2):'—')+'</td>';
+    });
+    return '<tr'+(id===mode?' class="chosen" aria-current="true"':'')+'><th scope="row">'+name+
+      '</th>'+bars.join('')+delays.join('')+'</tr>';
+  }).join('');
+}
+function keepPick(){
+  const previous=selected[pos]?.id;
+  update();
+  const found=selected.findIndex(n=>n.id===previous);
+  if(found>=0){pos=found;render();}
+}
+</script>

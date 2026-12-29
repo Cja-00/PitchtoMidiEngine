@@ -18,6 +18,7 @@ using namespace pme;
 struct Events final : IEventList {
     std::vector<Event> data;
     bool block=false,notesOnly=false;
+    int quota=-1;
     tresult PLUGIN_API queryInterface(const TUID,void**) override{return kNoInterface;}
     uint32 PLUGIN_API addRef() override{return 1;}
     uint32 PLUGIN_API release() override{return 1;}
@@ -27,7 +28,8 @@ struct Events final : IEventList {
         e=data[i];return kResultOk;
     }
     tresult PLUGIN_API addEvent(Event& e) override{
-        if(block || (notesOnly && e.type!=Event::kNoteOnEvent && e.type!=Event::kNoteOffEvent))return kResultFalse;
+        if(block || (quota>=0 && int(data.size())>=quota) ||
+           (notesOnly && e.type!=Event::kNoteOnEvent && e.type!=Event::kNoteOffEvent))return kResultFalse;
         data.push_back(e);return kResultOk;
     }
 };
@@ -92,17 +94,20 @@ struct Host {
         context.sampleRate=r;
         context.state=ProcessContext::kPlaying;
     }
-    double process(int n){
+    uint64 outputSilence=0;
+    double process(int n,IParameterChanges* changes=nullptr,uint64 quiet=0,bool inPlace=false){
         CHECK(n>0&&n<=1024);
         ProcessData d;
         AudioBusBuffers in{},out{};
-        in.numChannels=out.numChannels=nch;in.channelBuffers32=src;out.channelBuffers32=dst;
+        in.numChannels=out.numChannels=nch;in.channelBuffers32=src;out.channelBuffers32=inPlace?src:dst;
+        in.silenceFlags=quiet;d.inputParameterChanges=changes;
         d.symbolicSampleSize=kSample32;d.numSamples=n;d.numInputs=d.numOutputs=1;
         d.inputs=&in;d.outputs=&out;d.outputEvents=&queue;d.processContext=&context;
         queue.data.clear();
         auto start=std::chrono::steady_clock::now();
         CHECK(processor->process(d)==kResultOk);
         double us=std::chrono::duration<double,std::micro>(std::chrono::steady_clock::now()-start).count();
+        outputSilence=out.silenceFlags;
         context.projectTimeSamples+=n;
         int prior=0;
         for(auto& e:queue.data){

@@ -81,7 +81,7 @@ struct Relation{
 struct Voice {
     int id=0,ch=0,key=0,value=0,drop=0,returns=0;
     Tick born=0, struck=never,lost=never,protect=never,retired=never, pending=never;
-    double phase=0,gain=1,level=0,pitch=0;
+    double phase=0,gain=1,level=0,pitch=0,attackLevel=0;
     bool dual=false,supported=false,predicted=false;
     Shape shape{};
     Relation rel;
@@ -89,7 +89,7 @@ struct Voice {
     int span=0,pos=0;
     Buffer<16> pitches{};
     struct Bin{double ref=0,prev=0;bool valid=false;} bins[5];
-    struct Evidence { Tick at=never; double peak=0; int seen=0; bool present=false,single=false,gone=false; } evidence;
+    struct Evidence { Tick at=never; double peak=0; Tick seen=0; bool present=false,single=false,gone=false; } evidence;
     Tick onset()const{return struck==never?born:struck;}
 };
 struct Pitch {

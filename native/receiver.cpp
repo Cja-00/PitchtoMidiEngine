@@ -1,78 +1,26 @@
 // Optional local diagnostic. Load the user's VST3 receiver in this process only.
 // No audio driver, virtual MIDI port or host session. Leave startup preset intact.
-#include "test-host.hpp"
-#include <pluginterfaces/vst/ivsthostapplication.h>
-#include <pluginterfaces/vst/ivstmessage.h>
-#include <pluginterfaces/vst/ivstnoteexpression.h>
-#include <deque>
-#include <string>
-struct Application final : IHostApplication {
-    tresult PLUGIN_API queryInterface(const TUID id,void** p) override {
-        *p=nullptr;
-        if(!equal(id,FUnknown_iid)&&!equal(id,IHostApplication_iid))return kNoInterface;
-        *p=static_cast<IHostApplication*>(this);return kResultOk;
-    }
-    uint32 PLUGIN_API addRef() override{return 1;}
-    uint32 PLUGIN_API release() override{return 1;}
-    tresult PLUGIN_API getName(String128 name) override {wide(name,"PitchtoMidiEngine test");return kResultOk;}
-    tresult PLUGIN_API createInstance(TUID,TUID,void** p) override{*p=nullptr;return kNotImplemented;}
-};
-struct Queue final : IParamValueQueue {
-    ParamID id;
-    std::vector<std::pair<int32,ParamValue>> points;
-    tresult PLUGIN_API queryInterface(const TUID,void**) override{return kNoInterface;}
-    uint32 PLUGIN_API addRef() override{return 1;}
-    uint32 PLUGIN_API release() override{return 1;}
-    ParamID PLUGIN_API getParameterId() override{return id;}
-    int32 PLUGIN_API getPointCount() override{return int(points.size());}
-    tresult PLUGIN_API getPoint(int32 i,int32& u,ParamValue& v) override{
-        if(unsigned(i)>=points.size())return kResultFalse;
-        u=points[i].first;v=points[i].second;return kResultOk;
-    }
-    tresult PLUGIN_API addPoint(int32 u,ParamValue v,int32& i) override{
-        i=int(points.size());points.emplace_back(u,v);return kResultOk;
-    }
-};
-struct Changes final : IParameterChanges {
-    std::deque<Queue> queues;
-    tresult PLUGIN_API queryInterface(const TUID,void**) override{return kNoInterface;}
-    uint32 PLUGIN_API addRef() override{return 1;}
-    uint32 PLUGIN_API release() override{return 1;}
-    int32 PLUGIN_API getParameterCount() override{return int(queues.size());}
-    IParamValueQueue* PLUGIN_API getParameterData(int32 i) override {
-        return unsigned(i)<queues.size()?&queues[i]:nullptr;
-    }
-    IParamValueQueue* PLUGIN_API addParameterData(const ParamID& id,int32& i) override{
-        i=0;
-        for(auto& q:queues){if(q.id==id)return &q;i++;}
-        queues.emplace_back();queues.back().id=id;
-        return &queues.back();
-    }
-};
-template<class T>T* optional(FUnknown* c,const TUID id){
-    void* v=nullptr;
-    return c->queryInterface(id,&v)==kResultOk?static_cast<T*>(v):nullptr;
-}
-struct Module {
-    HMODULE lib;
-    IPluginFactory* f;
-    Module(const char* path){
-        lib=LoadLibraryA(path);CHECK(lib);
-        auto init=reinterpret_cast<bool(*)()>(GetProcAddress(lib,"InitDll"));
-        auto factory=reinterpret_cast<IPluginFactory*(*)()>(GetProcAddress(lib,"GetPluginFactory"));
-        CHECK(init&&factory&&init());f=factory();CHECK(f);
-    }
-    ~Module(){
-        f->release();
-        auto end=reinterpret_cast<bool(*)()>(GetProcAddress(lib,"ExitDll"));
-        CHECK(end&&end());FreeLibrary(lib);
-    }
-};
+#include "vst-test-module.hpp"
 int main(int argc,char** argv){
-    CHECK(argc==7);
+    CHECK(argc==7||argc==8);
     std::setvbuf(stdout,nullptr,_IONBF,0);
     int rate=std::atoi(argv[3]),width=std::atoi(argv[4]),mode=std::atoi(argv[5]);
-    CHECK((rate==48000||rate==44100)&&width>=32&&width<=256&&mode>=0&&mode<=4);
+    CHECK((rate==48000||rate==44100)&&width>=32&&width<=256&&mode>=0&&mode<=5);
+    const bool recorded=mode==5;
+    CHECK(recorded==(argc==8));
+    std::vector<float> di;
+    std::ofstream log;
+    if(recorded){
+        _setmode(_fileno(stdin),_O_BINARY);
+        int frames=0;
+        CHECK(std::fread(&frames,4,1,stdin)==1&&frames>0&&frames<=300*rate);
+        di.resize(frames);
+        CHECK(std::fread(di.data(),4,frames,stdin)==di.size()&&std::fgetc(stdin)==EOF);
+        for(auto v:di)CHECK(std::isfinite(v));
+        CHECK(!std::ifstream(argv[7]));
+        log.open(argv[7]);
+        CHECK(log<<"sample,kind,member,keyOrWord,velocity,id,mappedParam\n");
+    }
     Application app;
     Module source(argv[1]),synth(argv[2]);
     Host sender(source.f,rate,2,mode==1||mode==4,true);
@@ -131,11 +79,21 @@ int main(int argc,char** argv){
     int bends=0,cc=0,unmapped=0,ons=0,offs=0,expr=0;
     std::vector<float> mono;
     std::deque<Event> setupMessages;
-    for(int t=0;t<4*rate;t+=width){
+    const int setupLength=recorded?47*width:0;
+    const int frames=recorded?int(di.size())+2*rate:4*rate;
+    mono.reserve(frames);
+    for(int t=-setupLength;t<frames;t+=width){
+        // Configure the receiver with the probe's serialized RPN prefix
+        // only. A seek cancels the probe before any test note can sound.
+        if(recorded&&t==0)sender.context.projectTimeSamples+=rate;
+        if(recorded&&t>=0)for(int j=0;j<width;j++)
+            sender.input[0][j]=sender.input[1][j]=t+j<int(di.size())?di[t+j]:0.f;
         sender.process(width);
+        CHECK(sender.outputSilence==3);
+        if(recorded)CHECK(sender.panel->current(9)==int(t<0));
         // Recreate the failed one-block setup for comparison. The shipping
         // test button spaces CCs out so host parameter queues preserve order.
-        if(mode>=3){
+        if(mode==3||mode==4){
             if(t<47*width){
                 CHECK(sender.queue.data.size()==1&&sender.queue.data.front().type==Event::kLegacyMIDICCOutEvent);
                 setupMessages.push_back(sender.queue.data.front());
@@ -153,7 +111,18 @@ int main(int argc,char** argv){
             if(e.type!=Event::kLegacyMIDICCOutEvent){
                 ons+=e.type==Event::kNoteOnEvent;offs+=e.type==Event::kNoteOffEvent;
                 expr+=e.type==Event::kNoteExpressionValueEvent;
-                events.addEvent(e);continue;
+                CHECK(events.addEvent(e)==kResultOk);
+                if(recorded){
+                    CHECK(t>=0);
+                    bool on=e.type==Event::kNoteOnEvent;
+                    CHECK(on||e.type==Event::kNoteOffEvent);
+                    log<<t+e.sampleOffset<<','<<(on?"on":"off")<<','
+                       <<1+(on?e.noteOn.channel:e.noteOff.channel)<<','
+                       <<(on?e.noteOn.pitch:e.noteOff.pitch)<<','
+                       <<(on?int(std::round(127*e.noteOn.velocity)):0)<<','
+                       <<(on?e.noteOn.noteId:e.noteOff.noteId)<<",-1\n";
+                }
+                continue;
             }
             if(mode==2)continue; // straight-note control
             auto m=e.midiCCOut;
@@ -165,21 +134,30 @@ int main(int argc,char** argv){
             if(bend)bends++;else cc++;
             int32 i;
             auto* queue=changes.addParameterData(id,i);
-            queue->addPoint(e.sampleOffset,bend?(m.value+128*m.value2)/16383.:m.value/127.,i);
+            CHECK(queue->addPoint(e.sampleOffset,bend?(m.value+128*m.value2)/16383.:m.value/127.,i)==kResultOk);
+            if(recorded){
+                CHECK(bend==(t>=0));
+                log<<t+e.sampleOffset<<','<<(bend?"bend":"cc")<<','<<1+int(m.channel)<<','
+                   <<(bend?m.value+128*m.value2:int(m.controlNumber))<<','
+                   <<(bend?0:int(m.value))<<",0,"<<id<<'\n';
+            }
         }
         ProcessData d;
         d.symbolicSampleSize=kSample32;d.numSamples=width;d.numInputs=ni;d.numOutputs=no;
         d.inputs=ni?buffers.data():nullptr;d.outputs=buffers.data()+ni;
         d.inputEvents=&events;d.inputParameterChanges=&changes;
-        ProcessContext ctx{};ctx.sampleRate=rate;ctx.projectTimeSamples=t;ctx.state=ProcessContext::kPlaying;
+        ProcessContext ctx{};ctx.sampleRate=rate;ctx.projectTimeSamples=t+setupLength;ctx.state=ProcessContext::kPlaying;
         d.processContext=&ctx;
         for(auto& buf:buffers)buf.silenceFlags=0;
         CHECK(processor->process(d)==kResultOk);
-        for(int j=0;j<width&&t+j<4*rate;j++)
+        if(t>=0)for(int j=0;j<width&&t+j<frames;j++)
             mono.push_back(.5f*(channels[ni][0][j]+channels[ni][1][j]));
     }
     std::printf("on %d off %d bend %d CC %d expression %d unmapped %d\n",ons,offs,bends,cc,expr,unmapped);
-    CHECK(ons==3&&offs==3);
+    if(recorded){
+        log.close();CHECK(log);
+        CHECK(ons>0&&offs==ons&&bends>0&&cc==47&&unmapped==0&&!sender.panel->current(7));
+    }else CHECK(ons==3&&offs==3);
     processor->setProcessing(false);c->setActive(false);
     if(a&&b&&separate){a->disconnect(b);b->disconnect(a);}
     if(a)a->release();
@@ -188,6 +166,7 @@ int main(int argc,char** argv){
     if(mapping)mapping->release();
     if(separate)ctl->terminate();
     ctl->release();processor->release();c->terminate();c->release();
+    CHECK(!std::ifstream(argv[6]));
     std::ofstream output(argv[6],std::ios::binary);
     CHECK(output.write(reinterpret_cast<char*>(mono.data()),mono.size()*4));
 }

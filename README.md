@@ -1,12 +1,27 @@
 # Pitch to MIDI Engine
 
-PitchtoMidiEngine converts one clean, mixed electric guitar DI into six independently bending MPE voices. It supports New Standard Tuning down to C2 (MIDI 36, 65.41 Hz). Windows x64 remains the reference. A native Universal 2 VST3 is available for Mac testing.
+PitchtoMidiEngine tracks up to six independently bending MPE voices from one clean, mixed electric guitar DI. It supports New Standard Tuning down to C2 (MIDI 36, 65.41 Hz).
+
+## [Integrate Clarity 0.5.0 and Focus 0.6.0](integration/README.md)
+
+**Start with Clarity as the reference.** Compare the corrected Focus player on the same input. Focus reduced false upper notes during synthetic changes to a ringing bass and improved some chord transitions. It also missed more quiet G3 entries in a controlled test. The nine original development takes showed no general increase in attack speed.
+
+| Need | Start here |
+| --- | --- |
+| Embed one tracker in a C++20 project | [Build and event contract](integration/README.md) · [CMake target](integration/CMakeLists.txt) · [minimal example](integration/example.cpp) |
+| Rebuild both Windows x64 VST3s | [Reproducible build](integration/build-windows.ps1) · [0.5.0 hashes](integration/0.5.0.json) · [0.6.0 hashes](integration/0.6.0.json) |
+| Choose what to port and test | [Handoff and regression records](docs/45-integration.md) · [Clarity evidence](docs/39-v0.5-validation.md) · [Focus evidence](docs/43-v0.6-verification.md) |
+| Understand the external comparison | [MIDI Guitar 3 and Clarity](docs/41-v0.5-vs-midi-guitar.md) · [benchmark protocol](docs/02-benchmark.md) |
+
+The versioned source layers assemble into complete trees without private data. Use the integration build for these versions. The older commands below target the original 0.1.0 wrapper. Player guides describe the original Windows rig. No recordings, Live Sets, commercial plug-ins, private presets or new binary releases are included.
+
+## Original 0.1.0 player and Mac prerelease
 
 **[Testing on a Mac? Start here](docs/mac-testing.md)** · [Windows player guide](docs/17-v0.1.md) · [Mac development handoff](docs/19-macos-port.md) · [Build evidence](docs/18-v0.1-evidence.md) · [CI](.github/workflows/native.yml)
 
 **[Download the Mac VST3 prerelease](https://github.com/Cja-00/PitchtoMidiEngine/releases/download/v0.1.0-mac.1/PitchtoMidiEngine-0.1.0-macOS-Universal.zip)** for Apple Silicon and Intel. Targets macOS 13 or newer. The test bundle is ad hoc signed and has no Apple notarization. Follow the [Ableton setup guide](docs/mac-testing.md) to route the guitar effect into Surge XT. The Mac Live and guitar checks still need a player.
 
-## Reproduce on Windows x64
+### Reproduce 0.1.0 on Windows x64
 
 Use a clean, short, ASCII checkout path, Git, PowerShell 7 (tested with 7.7.0), Windows `curl.exe` and `tar.exe`, and [Node.js 24.24.0](https://nodejs.org/dist/v24.24.0/) on PATH. Run from the root. No npm packages, DAW, installed VST3 or private files are required for these tests.
 
@@ -38,11 +53,11 @@ The [Mac prerelease](https://github.com/Cja-00/PitchtoMidiEngine/releases/tag/v0
 
 CI runs synthetic tests, native host and pluginval checks and a cross-platform replay comparison. The regression job flags [three known Selective bend differences](docs/19-macos-port.md#first-hosted-comparison) and rejects new discrepancies. Native regression uploads short-lived synthetic manifests. An optional manual input enables a seven-day Windows test artifact. The separate Mac job ad hoc signs and archives a test ZIP. No workflow publishes releases or uploads recordings.
 
-## Development status
+## Earlier development history
 
 **PitchtoMidiEngine v0.1.0** is a Windows x64 VST3 prototype for a clean mixed guitar DI. [Start with the Live 11 and Surge XT check](docs/17-v0.1.md). The [build and test record](docs/18-v0.1-evidence.md) covers the native tracker, direct receiver results and limitations. The scripted phrase passed the [Live 11 independent bend test](docs/18-v0.1-evidence.md#live-11-routing-check). Guitar tracking and playing latency still need player evaluation.
 
-Phase 4 is in progress. [Tracking both strings through decay](docs/16-phase4-duet.md) improved upper re-picks and releases in controlled tests. Repeated attacks across both strings, simultaneous notes and noise rejection still need work. See the [bass prediction study](docs/15-phase4-bass.md), the [attack experiments](docs/14-phase4-excitation.md), [independent string experiments](docs/13-phase4-motion.md), [separation and noise trials](docs/12-phase4-separation.md), [waveform experiments](docs/11-phase4-prediction.md), [fixed controls](docs/10-fixed-comparison.md) and [Phase 2 handoff](docs/09-phase2-review.md) for earlier results.
+The [roadmap](docs/04-roadmap.md) traces the Phase 6 player experiments back through [tracking both strings through decay](docs/16-phase4-duet.md), the [bass prediction study](docs/15-phase4-bass.md), [attack experiments](docs/14-phase4-excitation.md), [independent string experiments](docs/13-phase4-motion.md), [separation and noise trials](docs/12-phase4-separation.md), [waveform experiments](docs/11-phase4-prediction.md), [fixed controls](docs/10-fixed-comparison.md) and the [Phase 2 handoff](docs/09-phase2-review.md).
 
 - [Benchmark commands and data formats](bench/README.md)
 - [NST recording sheet](docs/05-nst-recordings.md)

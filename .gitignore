@@ -39,6 +39,8 @@ vst3sdk/
 pluginterfaces/
 llvm-mingw*/
 node_modules/
+__pycache__/
+*.pyc
 CMakeFiles/
 CMakeCache.txt
 cmake_install.cmake

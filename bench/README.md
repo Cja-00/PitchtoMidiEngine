@@ -1,5 +1,7 @@
 # Phase 2 · Replay and scoring tools
 
+For the later private Session B intake, development split, native sensitivity replays and MIDI Guitar 3 comparison, use the [Session B instructions](../docs/22-session-b.md).
+
 Run from the repository root in PowerShell with Node.js 24 (tested on 24.24.0). Uses Node built-ins. No package install, audio driver, detector, GUI, plugin or network service is needed for the synthetic suite. The Windows port tool is separate. See [run evidence](../docs/07-phase2-status.md), [recording sheet](../docs/05-nst-recordings.md), [Live and Surge sheet](../docs/06-live11-surge.md) and [protocol](../docs/02-benchmark.md).
 
 ## Repeat a dry run
@@ -11,6 +13,16 @@ node bench/cli.mjs demo bench-out/run-B
 Get-FileHash bench-out/run-A/deterministic.json,bench-out/run-B/deterministic.json
 node bench/cli.mjs score bench/fixtures/N03.ref.json bench/fixtures/N03.events.json bench-out/check-N03
 ~~~
+
+**Local Live evidence.** The [player Set](../docs/28-phase6-prototype.md) is already separate. The optional preparation scripts target one exact pair of known v0.1 templates. Do not regenerate over any existing project. On this rig the original preparation was `python native/p6_live.py --recorded --create` and `python native/p6_recorders.py --create`. Without the write flag the first previews the 120 bpm layout and the second checks the source diagnostics and imported files. Both paired tests used No Input on the DI, MPE Mode, Surge Monitor In, track 3 from P6 to No Output, track 4 Post Mixer from Surge and Master −inf. Record internally from 1.1.1. Trigger Test MPE once for Route. Let DI run past 277 s. Stop, save the test copy and close it before reading a waveform. Inspect the paired MIDI and sound on the same recording. The readers expect the local track names and 48 kHz for the MIDI comparison. Use a fresh local output name for each report. The source .als and WAV files stay outside the checkout.
+
+~~~powershell
+python bench/phase6_live_midi.py
+python bench/phase6_live_sound.py probe "<full path of the Route post-mixer WAV>" LiveProbeNext
+python bench/phase6_live_sound.py recorded "<full path of the DI post-mixer WAV>" LiveDINext
+~~~
+
+The MIDI comparison expects the original full development sender pass in `bench-out/p6/Built/1p6`. It compares sample offsets and keys without shifting or rescaling. The sound comparisons use `bench-out/p6/SurgeDI`. The MIDI reader keeps its first result in `bench-out/p6/LiveMIDI` and refuses to overwrite it. These are transport checks. Use the scored reports to assess detection accuracy.
 
 Use **new output directories** on every run. Commands reject nonempty destinations. Compare `deterministic.json` hashes on the same version and platform. It covers audio and reference hashes, schedule details, per-run event and score hashes, route script hashes and the N03 result. Do not expect floating-point waveforms to be bit-identical across all math libraries. `manifest.json` records environment and tool hashes. `cost.json` contains non-deterministic observer timings and process memory. `ledger.csv` is grouped by clip, rate and block schedule. `N03.svg` plots the invented example. `audio/` contains mono PCM24 WAVs, references and cue schedules. `runs/` holds emitted traces and scores. `probe/` contains wire scripts, format-0 MIDI files, reference curves and offline checks.
 
@@ -272,3 +284,82 @@ After annotation, place three distinct, isolated clean stem WAVs next to `parent
 ## Routing
 
 `node bench/cli.mjs probe bench-out/route-B` generates all 16 offline variants without sending anything. Follow the [Live and Surge sheet](../docs/06-live11-surge.md) for the separate opt-in WinMM sender, raw captures, failure controls and the distinction between plug-in output and controller input. No VST3 host or audio effect is built by this suite.
+
+## Native Phase 4 comparisons
+
+Follow the [continuation study](../docs/20-phase4-continuation.md#reproduction) to build, verify and compare the native research modes, including the original Joint and Selective controls. Synthetic tests need no recordings. Only use `--dev`, `--remix` or the entry audit with the authorized development excerpts. These commands never read a holdout.
+
+The [fresh session guide](../docs/21-fresh-session.md) gives the player card and the separate read-only intake check. `node bench/fresh.mjs session-B recordings/holdout` prepares a blind packet for review and never runs the detector. Use it only after permission and the session sheet are in place.
+
+## Private P6 evaluation on Windows
+
+Start with the [play guide](../docs/28-phase6-prototype.md), [source split](../docs/25-di-evaluation.md), [engine choice](../docs/26-fixed-tracker.md), [Phase 5](../docs/27-context.md) and [verification](../docs/30-phase6-verification.md). Use the repository root. Keep `bench-out`, recordings, Live projects and the local MG3 state private. The P6 commands use existing Python 3.13 with NumPy and the pinned local toolchain. Use fresh output names. Preserve the manifests, reference packets and original binaries under their original names.
+
+~~~powershell
+node --test --test-concurrency=2 (Get-ChildItem -Path bench -Filter *.test.mjs).FullName
+python -m unittest discover -s bench -p 'test*.py' -v
+.\native\build-p6.ps1 -Test -BuildName p6-verify
+.\native\package-p6.ps1 -BuildName p6-verify -Tag p6-repackage
+~~~
+
+The following use the canonical local build `bench-out/p6-native`. They are independent of the one-time reserve evaluation. For the paced checks, run one plugin process at a time, on power with sleep suspended for the test duration. The full callback test takes just over three hours. Adding `--observer` also measures a pass without the per-call log and another with the plugin capture ring, for just over nine hours total. Width 0 cycles through seven block lengths. Width −1 reshuffles them at each cycle with a fixed seed. The common comparison with four fixed widths at both rates takes just over six hours. The last four commands below select the full two-rate conditions used for the private comparison, in new directories. Run the audit once they finish.
+
+~~~powershell
+node native/phase6-grid.mjs p6-grid-next
+node native/phase6-load.mjs p6-loads-next
+python bench/phase6_cost.py p6-cost-next --inputs p6-loads-next
+python bench/phase6_cost.py p6-observer-next --observer --seconds 30 --widths 64 --inputs p6-loads-next
+
+python bench/phase6_cost.py p6-unpaced-next --offline --observer --seconds 30
+python bench/phase6_cost.py p6-performance-next --observer
+python bench/phase6_budget.py p6-common-next --widths 64 32 128 256
+python bench/phase6_timing.py TimeFullNext p6-unpaced-next p6-performance-next p6-common-next
+~~~
+
+For the next group the local prerequisites are the original development Session B mono intake and labels, the isolated clock host and state, Surge XT, v0.1 and the installed P6. See the [command log](../docs/24-prototype-worklog.md) for their exact paths and the selected comparison. The common cost control uses the two canonical `p6-loads` fixtures. The controls and P6 runs below are examples with new names. Do not mix re-runs with the official comparison.
+
+~~~powershell
+python bench/phase6_study.py CheckFixed 13 --exe bench-out/p6-native/replay-native.exe
+python bench/phase5_context.py CheckSwitch --exe bench-out/p6-native/context-test.exe --study bench-out/p6-native/replay-native.exe
+node native/receiver.mjs p6-route-next --p6
+python bench/phase6_surge.py SynthCheck
+python bench/phase6_capture.py Example mg3 v01 p6 p6 v01 mg3
+python bench/phase6_report.py ExampleSummary Example/1mg3 Example/2v01 Example/3p6 Example/4p6 Example/5v01 Example/6mg3
+python bench/phase6_passages.py ExampleSummary ExampleDetail
+python bench/phase6_budget.py p6-control-next --widths 64
+python bench/phase6_timing.py TimeCheck p6-cost-next p6-observer-next p6-control-next
+~~~
+
+**Reserve.** The lock, DI review, seal, read claims and comparison are one experiment per session. Use `python bench/phase6_final.py verify` only after it completes. Do not delete claims or receipts, reuse a source after an interruption or pass a reserved take into a development loader. The resumption path skips existing attempts. Reference masks remain part of the audit. The protocol tests exercise missing, interrupted and tampered cases in temporary folders using substitutes.
+
+**Private review.** The note viewer reads only scored first passes. It checks every paired deadline total against the saved reports. After both reports exist, render into a new folder, test the controls and open its `index.html` locally. The DOM test covers the filters and event views without a browser.
+
+~~~powershell
+python bench/phase6_view.py p6-notes-next
+node bench/phase6-check-view.mjs p6-notes-next
+python bench/phase6_follow.py FollowNext
+python -B bench/phase6_buffer.py
+~~~
+
+The last command reads the nine existing development reports only. It checks all first-pass and repeat On times against the earliest full output boundary, then estimates the effect of changing the fixed width for the two transparent trackers. See [target hardware](../docs/30-phase6-verification.md#what-changes-on-another-computer).
+
+**Listening.** Use the original `Built/1p6`, `Controls/1mg3` and `Controls/2v01` captures. The optional renderer uses the installed Surge XT and the captured deliveries of the five development P files only. It creates a separate local session with the performance excerpts, an answer key and a hidden repeat per passage. It never starts a detector. The audio files and the sheet must remain together and private.
+
+~~~powershell
+$tools = "$env:USERPROFILE\AppData\Local\PitchtoMidiEngine\tools"
+& "$tools\compiler\bin\clang++.exe" -std=c++20 -O3 -Wall -Wextra -ffp-contract=off -static "-Wl,--no-insert-timestamp" -DPME_PHASE6=1 -DNOMINMAX -DWIN32_LEAN_AND_MEAN -DUNICODE -D_UNICODE -isystem "$tools\interfaces" -I bench-out/p6-native native/phase6-listen.cpp -o bench-out/p6/listen-dual.exe -luser32
+python bench/phase6_listen.py --audit-only
+python bench/phase6_listen.py p6-hearing-next --two-patches
+node bench/phase6-check-listen.mjs p6-hearing-next
+~~~
+
+**Live reconciliation and sensitivity to starting sample.** The first two commands depend on the two saved Paired Sets, the LiveMIDI, LiveProbe, LiveDI and SurgeDI results and their original local recordings. They do not start Live. For the no-render version of the first command use `--use-original` with the existing `LiveReconstruction` files. The placement checks use the built module, clock host, completed P6 development pass and five P references with their original private audio. They have no real-time pacing and measure the requested event offsets only. The roll check also needs the direct replay executable. The last command examines the Release objects in the canonical build using the same compiler. No reserve data.
+
+~~~powershell
+python bench/phase6_live_replay.py ReplayNext
+python bench/phase6_chord.py p6-roll-next
+python bench/phase6_alignment.py PositionQuick --smoke --cards P05 P02
+python bench/phase6_roll.py PositionQuick RollCheck
+python bench/phase6_alignment.py PositionFull
+python native/p6_storage.py LayoutNext
+~~~

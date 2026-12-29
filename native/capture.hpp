@@ -80,7 +80,7 @@ struct Capture {
         if(fclose(meta)||!ok)return false;
         auto* info=openFile(folder,"settings.txt");
         if(!info)return false;
-        std::fprintf(info,"PitchtoMidiEngine 0.1.0\nRate %d\nFrames %d\nFirst sample since arm %lld\nOverwritten in-window events since arm %lld\nControls at arm\n",rate,frames,(long long)(total-frames),(long long)dropped);
+        std::fprintf(info,"%s %s\nRate %d\nFrames %d\nFirst sample since arm %lld\nOverwritten in-window events since arm %lld\nControls at arm\n",Product,Version,rate,frames,(long long)(total-frames),(long long)dropped);
         for(unsigned i=0;i<Count;i++){
             char text[48];label(text,i,params[i]);std::fprintf(info,"%s = %s\n",spec[i].title,text);
         }

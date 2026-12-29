@@ -1,0 +1,180 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<title>Focus and Clarity · Note comparison</title>
+<style>
+:root{--ink:#122e2a;--dim:#48615e;--line:#d2ded9;--base:#f3f5f1;--a:#19578c;--b:#006b57;--warn:#a23511;--tint:#dff3e8}
+*{box-sizing:border-box}body{margin:0;background:var(--base);font:16px/1.45 "Segoe UI",system-ui,sans-serif;color:var(--ink)}
+header{background:var(--ink);color:#fff;padding:1.1rem max(16px,calc((100vw - 1120px)/2));display:flex;align-items:center;gap:13px;flex-wrap:wrap}
+header span{font-weight:650}header small{color:#c7ddd8;margin-left:auto}
+.icon{display:flex;align-items:center;gap:4px;height:30px}.icon i{height:var(--size);width:4px;background:#b2eac7;border-radius:2px}.icon i:nth-child(4){background:#ffad79}
+main{max-width:1152px;padding:25px 16px 60px;margin:auto}
+h1,h2,h3,p{margin:0}h1,h2,h3{line-height:1.18}h1{font-size:clamp(1.7rem,4vw,2.35rem);letter-spacing:-.035em}h2{font-size:clamp(1.25rem,3vw,1.6rem);letter-spacing:-.025em}
+p+p,details p{margin-top:.65rem}.sub{font-size:.93rem;color:var(--dim);max-width:96ch;margin-top:.55rem}.mono{font:13px/1.4 Consolas,monospace}.nowrap{white-space:nowrap}
+button,select,input{font:inherit;color:inherit;background:white;border:1px solid #b1c3bd;border-radius:8px;padding:9px 11px;max-width:100%;min-width:0}
+button,select,summary{cursor:pointer}button{font-weight:600}button:disabled{opacity:.45;cursor:default}button:hover:enabled{background:#edf6f0}
+button:focus-visible,select:focus-visible,input:focus-visible,summary:focus-visible{outline:3px solid #df7326;outline-offset:2px}
+.filters{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(180px,100%),1fr));gap:10px 14px;margin:20px 0 15px}
+label{font-weight:600;font-size:.83rem}select{display:block;margin-top:5px;width:100%;font-weight:500;font-size:.96rem}
+.scores{display:grid;grid-template-columns:1fr 1fr 1.3fr;background:white;border-radius:14px;border:1px solid var(--line);overflow:hidden}
+.scores>div{padding:13px 18px}.scores>div+div{border-left:1px solid var(--line)}.scores b{display:block;font-size:clamp(1.3rem,2.7vw,1.9rem);line-height:1.25;font-variant-numeric:tabular-nums}
+.a{color:var(--a)}.b{color:var(--b)}.x{color:var(--warn)}.scores span,.small{font-size:.85rem;color:var(--dim)}.scores span{font-weight:600}
+#explain{padding:10px 2px 15px;color:var(--dim);font-size:.91rem}
+article{background:#fff;border:1px solid var(--line);border-radius:16px;padding:clamp(13px,2vw,24px)}
+.line{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}.go{display:flex;gap:7px;align-items:center;flex-wrap:wrap}
+input{width:78px;padding:8px;font-weight:500;font-size:.96rem}.pill{font-size:.83rem;font-weight:650;border-radius:6px;padding:6px 10px;background:#eef2f1}.pill.plus{color:var(--b);background:var(--tint)}.pill.minus{color:var(--warn);background:#ffede1}
+#caption{margin-top:18px}#meta{margin:5px 0 16px}#note{padding:12px 16px;background:#eef3ee;border-left:3px solid var(--b);margin:12px 0}
+.legend{display:flex;flex-wrap:wrap;gap:8px 19px;font-size:.86rem;margin:16px 0 5px;font-weight:600}
+.legend i{display:inline-block;width:18px;height:8px;border-radius:2px;background:currentColor;margin-right:6px}
+.key{color:#63706b}.slot{display:grid;grid-template-columns:85px minmax(0,1fr) 184px;gap:13px;align-items:center;padding:9px 0;border-bottom:1px solid #e5ebe7}
+.track{position:relative;height:52px;border:1px solid #e1e7e1;background-color:#f8faf8;background-image:linear-gradient(90deg,#dae4df 1px,transparent 1px);background-size:25% 100%}
+.bar{height:10px;position:absolute;background:currentColor;border-radius:2px;min-width:2px;max-width:100%}.bar.key{height:5px;top:6px}.bar.a{top:18px}.bar.b{top:34px}.bar.x{top:20px}
+.bar.missing{height:2px;background:none;border-bottom:2px dotted currentColor;opacity:.55}
+.axis{display:flex;justify-content:space-between;align-items:end;color:var(--dim);font:12px/1.3 Consolas,monospace}
+.bits{font:13px/1.5 Consolas,monospace;text-align:right}.bits b{display:block}.extra .track{height:34px}.extra .bar{top:11px}.extra strong{font-size:.86rem}
+#eventlist{overflow-wrap:anywhere}.pitch{display:block;font-size:1.1rem}.id{display:block;font-size:.74rem;color:var(--dim)}
+#empty{margin:16px 0;padding:16px;background:white;border:1px solid var(--line);border-radius:10px}
+details{margin-top:19px;padding:14px 17px;border:1px solid var(--line);background:#fff;border-radius:12px}summary{font-weight:650}
+details p{font-size:.95rem;max-width:98ch}footer{margin:14px 2px;color:var(--dim);font-size:.82rem}
+@media(max-width:720px){.scores{grid-template-columns:1fr 1fr}.scores>div:last-child{grid-column:1/-1;border-top:1px solid var(--line);border-left:0;background:#f8fbf9}.scores>div{padding:10px 12px}
+.slot{grid-template-columns:64px minmax(0,1fr);gap:5px}.bits{grid-column:1/-1;display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;text-align:left;font-size:12px}.axis{font-size:10px}
+header small{margin:0}main{padding:19px 10px 30px}.filters{grid-template-columns:1fr 1fr;gap:9px}select{padding:9px 5px;font-size:.85rem}.legend{font-size:.77rem}}
+@media(max-width:380px){.filters{grid-template-columns:1fr}.axis span:nth-child(even){display:none}}
+</style>
+</head>
+<body>
+<header><div class="icon" aria-hidden="true"><i style="--size:28%"></i><i style="--size:64%"></i><i style="--size:96%"></i><i style="--size:50%"></i><i style="--size:82%"></i><i style="--size:36%"></i></div>
+<span>PitchtoMidiEngine</span><small>Private development evidence &nbsp; / &nbsp; 0.5.0 and 0.6.0</small></header>
+<main>
+<h1>Where the notes change</h1>
+<p class="sub">Compare two trackers on the very same edited DI. Find a benefit, then look at a cost. Every case includes two trackers, one shared reference and the actual note timings. These are dependent variations of existing takes.</p>
+<section class="filters" aria-label="Choose a comparison">
+<label>Playing situation<select id="family"></select></label>
+<label>What to measure<select id="metric"></select></label>
+<label>Sample rate<select id="rate"><option value="0">Both rates</option><option value="48000">48 kHz</option><option value="44100">44.1 kHz</option></select></label>
+<label>Cases to inspect<select id="filter"><option value="different">Different results</option><option value="plus">Focus better</option><option value="minus">Clarity better</option><option value="same">Same score</option><option value="all">All cases</option></select></label>
+</section>
+<section class="scores" aria-live="polite">
+<div class="a"><span>Clarity · v0.5</span><b id="ca"></b></div>
+<div class="b"><span>Focus · v0.6</span><b id="cb"></b></div>
+<div><span id="total"></span><b id="wins"></b><span id="ties"></span></div>
+</section>
+<p id="explain"></p>
+<div id="empty" hidden>No cases with that result. Choose “All cases” to see the note timings.</div>
+<article id="card">
+<div class="line"><div class="go">
+<button id="prev" aria-label="Previous case">←</button><label>Case <input type="number" min="1" step="1" id="index"></label><span id="position" class="small"></span>
+<button id="next" aria-label="Next case">→</button></div><span class="pill" id="status"></span></div>
+<h2 id="caption"></h2><div class="small" id="meta"></div>
+<div id="note"></div>
+<div class="legend"><span class="key"><i></i>Intended</span><span class="a"><i></i>Clarity</span><span class="b"><i></i>Focus</span><span class="x"><i></i>Extra start</span></div>
+<div id="eventlist"></div>
+<p class="sub">Read left to right in milliseconds. At right, the first number is start minus intended start. The second is release minus intended release. A negative release is early. A dotted line is a missed match. Extra starts have their own red rows.</p>
+</article>
+<details><summary>How to read this evidence</summary>
+<p>Each row uses the same mono signal and labels in both trackers. The rates are paired renderings of the same cases. The totals change with the playing situation, measure and rate. The last filter changes only the cases shown below the totals. “Better” compares just the selected measure. Equal counts can hide different notes.</p>
+<p>Each bar spans one MIDI note ID from its delivered start to its delivered release. The labels use C4 = MIDI 60. A line marked “open” reaches the end of the file. Bars omit pitch bends and the synth envelope. A note can be audible after a bar ends. Very short bars occupy at least two pixels.</p>
+<p>The diagnostic clock assumes a 64-sample block plus the next output boundary, with no stalls or interface delay. Times are expressed in the original 48 kHz reference clock at both rates. Matching requires the initial pitch to be within 50 cents and the attack within the allowed window ending by 80 ms. A late correct pitch can count as a miss and as an extra start. A measured clean first pick also has no earlier unmatched start in its onset window.</p>
+<p>H2, H3 and H5 are the second, third and fifth partials of low C. The strength of existing harmonics in recorded bass notes was changed in software. The real upper attacks were picked separately. A “natural bass” retains the original sound apart from common gain and the imposed mute. The chord and overlap examples combine actual DI excerpts with controlled timing. No guitar sustainer on low C was recorded in these conditions.</p>
+<p>For a single bass, “Complete” requires a matched ID present and in tune 20 ms before the cut, a release between 16 ms early and 80 ms late, and no extra or open notes. On two strings those checks apply to both. For chord entries, every incoming note must arrive cleanly by 80 ms, outgoing notes must still be present at their checkpoints, and there can be no long overhang, extra start or open note. On string crossings the check is 46 ms into the final pick, with the previous note ringing or stopped as intended.</p>
+</details>
+<footer>All cases here use edited development material. No audio, web connection or DAW access. The input identifier is the first 12 characters of the private sample digest.</footer>
+</main>
+<script type="application/json" id="rows">__ROWS__</script>
+<script>
+"use strict";
+const $=id=>document.getElementById(id);
+const data=JSON.parse($("rows").textContent);
+const config={
+ solo:["Low C alone",["extras","kept","clean"],"Listen for a second synth note while the original C2 continues. Then check whether a lost attack has simply become an early cut."],
+ upper:["C2 plus C3 or G3",["high80","kept","upper","clean","extras"],"A real upper string enters as the bass changes. Check the separate attack, then which string survives the first mute."],
+ entry:["Chord into a run",["first","first80","extras","clean"],"The last three notes form the run. Compare its first pick and notice whether a chord tone gets cut short."],
+ overlap:["Two quick upper notes",["prior","hit","clean","extras"],"The second upper pick follows the first by 71 or 93 ms. Check the previous string at 46 ms, and whether the new note actually arrived."],
+ longSolo:["Long C2",["kept","clean","extras"],"Over eight seconds of natural decay or an imposed slow harmonic change. A sustained tone may drop out long before the mute."],
+ longPair:["Long C2 plus upper",["kept","high80","upper","clean","extras"],"The upper string is picked about 3.7 seconds after C2. Compare a natural bass with a moderate or strong harmonic change."]
+};
+const labels={extras:"Extra starts",kept:"Bass retained",clean:"Complete",high80:"Upper by 80 ms",upper:"Upper hold and mute",prior:"Prior string correct",hit:"New pick by 80 ms",first:"First clean by 30 ms",first80:"First clean by 80 ms"};
+const notes=["C","C♯","D","D♯","E","F","F♯","G","G♯","A","A♯","B"];
+const pitch=n=>notes[Math.round(n)%12]+(Math.floor(Math.round(n)/12)-1);
+const signed=n=>(n>0?"+":"")+Number(n.toFixed(1));
+const elms=["family","metric","rate","filter"];
+let subset=[],at=0;
+function options(id,choices){
+ $(id).innerHTML=choices.map(([k,v])=>'<option value="'+k+'">'+v+'</option>').join("");
+ $(id).value=choices[0][0];
+}
+function changeFamily(){
+ const k=$("family").value;
+ options("metric",config[k][1].map(key=>[key,labels[key]]));
+ update();
+}
+function result(r,m){
+ const d=Math.sign(r[6].s[m]-r[5].s[m])*(m==="extras"?-1:1);
+ return d>0?"plus":d<0?"minus":"same";
+}
+function update(){
+ const f=$("family").value,m=$("metric").value,h=Number($("rate").value),q=$("filter").value;
+ const all=data.filter(t=>t[0]===f&&(!h||t[1]===h));
+ const counts={plus:0,minus:0,same:0};let a=0,b=0;
+ subset=all.filter(r=>{
+  a+=r[5].s[m];b+=r[6].s[m];const k=result(r,m);counts[k]++;
+  return q==="all"||q===k||(q==="different"&&k!=="same");
+ });
+ const unit=m==="extras"?" starts":" / "+all.length;
+ $("ca").textContent=a+unit;$("cb").textContent=b+unit;
+ $("total").textContent=all.length+" cases · Focus better / Clarity better";
+ $("wins").textContent=counts.plus+" / "+counts.minus;
+ $("ties").textContent=counts.same+" tied";
+ $("explain").textContent=(m==="extras"?"Fewer extra starts is better. ":"More successful cases is better. ")+"Case filters keep the totals above fixed.";
+ show(0);
+}
+function show(ix){
+ $("empty").hidden=subset.length>0;$("card").hidden=!subset.length;
+ if(!subset.length)return;
+ at=Math.min(subset.length-1,Math.max(0,Math.floor(Number(ix)||0)));
+ const r=subset[at], [kind,hz,text,end,ref,a,b,id]=r, m=$("metric").value;
+ $("index").value=at+1;$("index").max=subset.length;$("position").textContent="of "+subset.length;
+ $("prev").disabled=!at;$("next").disabled=at===subset.length-1;
+ const k=result(r,m);
+ $("status").className="pill "+k;
+ $("status").textContent=({plus:"Focus better",minus:"Clarity better",same:"Tied"})[k]+" · "+labels[m];
+ $("caption").textContent=text;
+ const value=t=>m==="extras"?t.s[m]+" extra"+(t.s[m]===1?"":"s"):t.s[m]?"pass":"miss";
+ $("meta").textContent=hz/1000+" kHz  ·  Input "+id+"  ·  Clarity "+value(a)+"  /  Focus "+value(b);
+ $("note").textContent=config[kind][2];
+ function bar(css,start,stop){
+  const left=Math.max(0,Math.min(100,(start/end)*100));
+  const width=Math.max(0,Math.min(100-left,((stop??end)-start)*100/end));
+  return '<div class="bar '+css+'" style="left:'+left+'%;width:'+width+'%" aria-hidden="true"></div>';
+ }
+ const axis=[0,1,2,3,4].map(i=>'<span>'+Math.round(end*i/4)+'</span>').join("");
+ let out='<div class="slot"><b class="small">Note</b><div class="axis">'+axis+'</div><span class="bits">Start / end · ms</span></div>';
+ ref.forEach(([p,l,z],j)=>{
+  function lane(hit,css){return hit?bar(css,hit[0],hit[1]):bar(css+" missing",l,z)}
+  function timing(hit,css,n){
+   return '<b class="'+css+'">'+n+' '+(hit?(signed(hit[0]-l)+' / '+(hit[1]===null?'open':signed(hit[1]-z))):'missed')+'</b>';
+  }
+  out+='<div class="slot"><div><strong class="pitch">'+pitch(p)+'</strong><span class="id">MIDI '+p+'</span></div><div class="track">'+
+    bar("key",l,z)+lane(a.h[j],"a")+lane(b.h[j],"b")+'</div><div class="bits"><span class="key">'+Math.round(l)+'–'+Math.round(z)+'</span>'+
+    timing(a.h[j],"a","0.5")+timing(b.h[j],"b","0.6")+'</div></div>';
+ });
+ for(const [arm,s] of [["Clarity",a],["Focus",b]]){
+  for(const [p,l,z] of s.x){
+   out+='<div class="slot extra x"><div><strong>'+arm+'</strong><span class="id x">+ '+pitch(p)+'</span></div><div class="track">'+
+     bar("x",l,z)+'</div><div class="bits">Extra '+pitch(p)+' · '+Math.round(l)+'–'+(z===null?"open":Math.round(z))+'</div></div>';
+  }
+ }
+ $("eventlist").innerHTML=out;
+}
+$("prev").addEventListener("click",()=>show(at-1));
+$("next").addEventListener("click",()=>show(at+1));
+$("index").addEventListener("change",()=>show(Number($("index").value)-1));
+for(const id of elms)$(id).addEventListener("change",id==="family"?changeFamily:update);
+options("family",Object.entries(config).map(([k,t])=>[k,t[0]]));
+changeFamily();
+</script>
+</body>
+</html>

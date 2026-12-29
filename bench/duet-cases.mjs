@@ -2,7 +2,7 @@
 // decaying notes. Ground truth and the separated components are offline only.
 import {random,hz,samples} from './audio.mjs';
 
-function ring(rate,length,n,rng,gain,position,stiff){
+export function ring(rate,length,n,rng,gain,position,stiff){
   const audio=new Float64Array(length);
   for(let h=1;h<=26;h++){
     const f=hz(n.key)*h*Math.sqrt(1+stiff*h*h);

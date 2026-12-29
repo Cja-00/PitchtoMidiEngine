@@ -5,8 +5,8 @@ $out = [IO.Path]::GetFullPath((Join-Path $PSScriptRoot '..\bench-out'))
 $cmake = Get-Content -Raw (Join-Path $PSScriptRoot 'CMakeLists.txt')
 if ($cmake -notmatch 'project\(PitchtoMidiEngine VERSION (\d+\.\d+\.\d+) ') { throw 'Missing project version' }
 $version = $Matches[1]
-$plugin = Get-Content -Raw (Join-Path $PSScriptRoot 'plugin.cpp')
-if (!$plugin.Contains('"PitchtoMidiEngine","' + $version + '",kVstVersionString')) { throw 'Factory version mismatch' }
+$api = Get-Content -Raw (Join-Path $PSScriptRoot 'api.hpp')
+if (!$api.Contains('Product[]="PitchtoMidiEngine",Version[]="' + $version + '"')) { throw 'Factory version mismatch' }
 $name = "PitchtoMidiEngine-$version-Windows-x64"
 $dest = Join-Path $out $name
 if (Test-Path -LiteralPath $dest) { throw "Use a fresh checkout. Already exists at $dest" }

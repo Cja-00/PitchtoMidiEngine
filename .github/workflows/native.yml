@@ -33,7 +33,7 @@ jobs:
         id: version
         shell: bash
         run: |
-          version=$(awk '/^project\(PitchtoMidiEngine VERSION / {print $3}' native/CMakeLists.txt)
+          version=$(awk '/^[[:space:]]*project\(PitchtoMidiEngine VERSION / {print $3}' native/CMakeLists.txt)
           [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
           if [[ "$GITHUB_REF_TYPE" == tag ]]; then
             tag="$GITHUB_REF_NAME"
@@ -50,6 +50,15 @@ jobs:
           $tools = Join-Path $env:RUNNER_TEMP 'pme-tools'
           ./native/setup.ps1 -Tools $tools
           ./native/package.ps1 -Tools $tools
+      - name: Rebuild Clarity and corrected Focus and verify player hashes
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          ./integration/build-windows.ps1 -Tools (Join-Path $env:RUNNER_TEMP 'pme-tools')
+          foreach ($version in '0.5.0','0.6.0') {
+            python -B integration/pairs.py "bench-out/integration/$version/build/hold-test.exe" --reference $version
+            if ($LASTEXITCODE) { throw "Pair regression changed for $version" }
+          }
       - name: Apple Silicon detector and replay only
         if: runner.os == 'macOS'
         run: |

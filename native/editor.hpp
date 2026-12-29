@@ -78,8 +78,8 @@ class Editor final:public IPlugView {
         for(int i=0;i<5;i++){
             int len=std::array{10,22,30,16,8}[i];fill(dc,22+i*5,33-len/2,3,len,mint);
         }
-        text(dc,56,12,284,40,"PitchtoMidiEngine",24,light,FW_SEMIBOLD);
-        snprintf(str,sizeof(str),"v0.1    /    NST    /    %d Hz",plugin.current(10));
+        text(dc,56,12,292,40,Product,24,light,FW_SEMIBOLD);
+        snprintf(str,sizeof(str),"v%s    /    NST    /    %d Hz",Version,plugin.current(10));
         text(dc,351,12,273,40,str,14,gray,FW_SEMIBOLD,DT_RIGHT);
         text(dc,22,59,78,20,"INPUT",12,gray,FW_BOLD);
         int db=meter<=0?-90:int(std::round(20*std::log10(meter)));

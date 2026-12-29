@@ -4,13 +4,14 @@ namespace pitch {
 struct PairDecision {
     int id=0;
     bool keep=false,mute=false,strike=false,bassStrike=false,restart=false;
-    bool bassPresent=false,blockUpper=false,refresh=false,adjust=false;
+    bool bassPresent=false,blockUpper=false,refresh=false,adjust=false,lowerMute=false;
     double level=0,bassLevel=0,gain=0,delta=0,pitch=0;
 };
 // A second, mixture-only measurement helps tell subtraction error from
 // an upper mute. Only follow bands that were brighter at entry.
 struct PartialLife {
-    int n=0,age=0,absent=0,since=100;
+    int n=0;
+    Tick age=0,absent=0,since=100;
     Tick born=never;
     Buffer<16> pre{},start{},history[8]{};
     struct Stats {int lines=0,down=0,alive=0;double relative=0;bool ended=false;};
@@ -69,7 +70,7 @@ struct Refit {
     Buffer<12> phase{},speed{},level{};
     Buffer<10> errors{};
     Tick start=0;
-    int step=0,votes=0,picks=0;
+    Tick step=0,votes=0,picks=0;
     double peak=0;
     void freeze(const Column& a,const Column& b,double omega,int count,double r){
         start=b.at;step=votes=picks=0;peak=0;
@@ -117,11 +118,89 @@ struct Refit {
     }
 };
 struct Duet {
+    Study study=Study::Original;
+    // Over a short interval each band contains a sum of two rotating
+    // phasors. Annihilate the lower rotation, then the upper. This avoids
+    // dividing by the spacing of nearly coincident partials.
+    struct Continuation {
+        Column past[11];
+        Tick steps=0,losses=0,changes=0;
+        Tick picked=never,dipped=never;
+        double floor=0,baseline=0;
+        void begin(){steps=losses=changes=0;picked=dipped=never;floor=baseline=0;}
+        void check(const Column& now,Refit& refit,const Bass& bass,double r,double gain,
+                   int count,PairDecision& out,const PartialLife::Stats& partial,Study study){
+            const auto& b=past[(steps+6)%11];
+            const auto& a=past[(steps+1)%11];
+            past[steps%11]=now;
+            if(steps==5)baseline=gain;
+            if(steps>=6)baseline=.95*baseline+.05*gain;
+            bool relative=study==Study::Relative&&baseline>.35;
+            if(steps>10&&gain<(relative?.15:.28)*baseline){
+                out.lowerMute=true;out.bassPresent=out.mute=false;out.keep=true;return;
+            }
+            if(relative&&steps>10){
+                out.bassPresent=true;
+                if(gain<.71*baseline)dipped=now.at;
+            }
+            if(out.bassPresent){out.keep=true;out.mute=false;}
+            if(++steps<11)return;
+            if(gain<.71*baseline||now.at-picked<.068*r||now.at-dipped<.044*r){changes=losses=0;return;}
+            double dt=now.at-b.at,lag=b.at-a.at,age=(now.at-refit.start)/r;
+            double energy=0,error=0,loss=0;
+            int used=0,changed=0,aligned=0;
+            Z next[12]{};
+            for(int h=0;h<count;h++){
+                if(refit.level[h]<max(.00019,.105*refit.peak))continue;
+                const double w=refit.speed[h];
+                if(abs(w*bass.period/tau-rnd(w*bass.period/tau))>.29)continue;
+                const int k=std::clamp(rnd(w*bass.period/tau),1,36);
+                const auto& tone=bass.model().tones[k];
+                double lower=tone.amp?tone.w:tau*k/bass.period;
+                auto rotation=[&](double t){return unit(lower*t)*std::exp(-1.7*t/r);};
+                Z upper=unit(w*dt)*std::exp(-1.8*dt/r);
+                Z projection=b.z[h]*rotation(dt)+(b.z[h]-a.z[h]*rotation(lag))*upper*(dt/lag);
+                Z diff=now.z[h]-projection;
+                double amp=refit.level[h]*std::exp(-1.8*age);
+                Z prior=unit(refit.phase[h]+w*(now.at-refit.start))*amp;
+                next[h]=prior+diff;
+                double dot=-diff.dot(prior),power=diff.power();
+                loss+=dot;energy+=sq(amp);error+=power;
+                if(power>.23*sq(amp))changed++;
+                if(dot>.4*sq(amp)&&dot>.64*amp*diff.amp())aligned++;
+                used++;
+            }
+            double magnitude=std::sqrt(error/(energy+1e-14)),drop=loss/(energy+1e-14);
+            double scatter=std::sqrt(max(0.,sq(magnitude)-sq(drop)));
+            bool stable=used>=2&&out.bassPresent&&steps>=15&&floor<.37;
+            bool fresh=stable&&magnitude>.70&&scatter>.57&&changed>=.5*used;
+            bool mute=stable&&drop>.71&&scatter<.66&&aligned>=.46*used;
+            // A phase forecast can drift over a long ring. Check the
+            // independent, raw bands before interpreting a loss as a pick.
+            losses=mute?losses+1:0;changes=fresh?changes+1:0;
+            floor=.92*floor+.08*min(1.,magnitude);
+            if(out.bassPresent&&used>=2){
+                out.mute=losses>=2||(mute&&magnitude>.91&&scatter<.48);
+                if(study>=Study::Verified&&changes>=2&&partial.lines>=1&&partial.down>=.72*partial.lines&&
+                   partial.relative<.30)out.mute=true;
+                out.keep=!out.mute;
+                if(!out.mute&&changes>=2&&error>.000004){
+                    out.level=std::sqrt(.5*error);out.strike=true;picked=now.at;
+                    refit.peak=0;refit.start=now.at;
+                    for(int h=0;h<count;h++){
+                        refit.level[h]=next[h].amp();refit.phase[h]=next[h].phase();
+                        refit.peak=max(refit.peak,refit.level[h]);
+                    }
+                }
+            }
+        }
+    } continuation;
     struct Root {int lines=0,turned=0;double error=0,gain=0,volume=0,similarity=0;};
     PairDecision state;
     Voice shadow;
     Tick until=never,last=never,changeAt=never,quiet=never,present=0;
-    int owner=0,step=0,drops=0,turns=0,restart=0,count=0,n=0;
+    int owner=0,count=0,n=0;
+    Tick step=0,drops=0,turns=0,restart=0;
     bool waiting=false,pending=false,fitted=false;
     double peak=0,priorError=1,base=0,omega=0;
     Buffer<12> transient{};
@@ -159,7 +238,7 @@ struct Duet {
     PairDecision compare(const double* x,double r,Tick at,Tick u,const Voice& v,const Bass& bass,
                          bool replaced,bool selective){
         auto& s=state;
-        s.strike=s.bassStrike=s.restart=s.adjust=s.refresh=false;
+        s.strike=s.bassStrike=s.restart=s.adjust=s.refresh=s.lowerMute=false;
         if(rnd((u+1)/(.008*r))%2)return s.id==v.id?s:PairDecision{};
         double p=bass.period;
         if(owner!=v.id||at-last>.005*r){
@@ -193,7 +272,11 @@ struct Duet {
             s.blockUpper=true;
             s.keep=partial.lines>=3&&partial.alive>=.6*partial.lines&&partial.relative>.24;
             s.gain=v.gain;s.mute=partial.ended;
-            if(fitted)refit.check(now,count,r,s);
+            if(fitted){
+                if(study!=Study::Original)
+                    continuation.check(now,refit,bass,r,root.gain,count,s,partial,study);
+                else refit.check(now,count,r,s);
+            }
             s.refresh=selective&&s.bassPresent&&s.mute;
             return s;
         }
@@ -219,13 +302,19 @@ struct Duet {
         bool altered=root.error>.31&&at-changeAt<.032*r;
         if(altered||root.error>.44){
             bool launch=root.turned>=.32*root.lines&&root.gain>.4&&(root.similarity<.62||root.error>.86);
+            // An upper mute also changes the root projections. Require
+            // both a fundamental rise and a surviving upper for early entry.
+            bool support=study<Study::Verified||(low>1.12&&s.level>.15*peak);
+            if(study>=Study::Earlier&&support&&root.turned>=1&&root.gain>1.08&&root.error>.56)launch=true;
             turns=altered&&root.lines>=2&&launch?turns+1:0;
             s.bassStrike=turns==2;
             if(s.bassStrike&&selective&&step>=7){
-                resize(rnd(clip(3.25*p,.025*r,.055*r)));
+                bool extended=study!=Study::Original;
+                resize(rnd(extended?clip(2*p,.016*r,.034*r):clip(3.25*p,.025*r,.055*r)));
+                continuation.begin();
                 Column pre[2];
                 for(int i=0;i<2;i++){
-                    int lag=rnd((.042-.012*i)*r);
+                    int lag=rnd((extended&&!i?.056:.042-.012*i)*r);
                     bass.model().project(wave.data(),n,age-lag,1,true);
                     for(int j=0;j<n;j++)residual[j]=(x[-1-j-lag]-wave[j])*window[j];
                     pre[i].measure(residual.data(),n,omega,count,at-lag);
@@ -274,6 +363,7 @@ struct Duet {
         }
         if(root.gain>.25&&root.similarity>.91&&root.error>.3)s.strike=s.mute=false;
         if(carry)s.keep=true;
+        if(s.bassStrike&&fitted&&study!=Study::Original){s.keep=true;s.mute=false;s.gain=v.gain;}
         if(ageMs>=31){
             if(partial.lines>=3&&root.gain>.32&&partial.ended){
                 s.mute=true;s.keep=s.strike=false;

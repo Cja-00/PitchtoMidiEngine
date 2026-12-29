@@ -10,6 +10,51 @@
 
 namespace pme {
 static_assert(std::atomic<int>::is_always_lock_free);
+static_assert(std::atomic<bool>::is_always_lock_free && std::atomic<unsigned>::is_always_lock_free);
+#ifdef PME_PHASE6
+// Discrete controls. Consume at most one point per parameter per sample.
+// Bad offsets, unordered points and duplicates end that queue for this block.
+struct Automation {
+    struct Lane {
+        IParamValueQueue* q=nullptr;
+        int32 index=0,count=0,at=0;
+        double value=0;
+        void advance(int after,int end){
+            if(index>=count||q->getPoint(index++,at,value)!=kResultOk||
+               at<=after||at>=end||!std::isfinite(value))q=nullptr;
+        }
+    } lanes[Count]{};
+    int next,end;
+    explicit Automation(ProcessData& d):next(d.numSamples),end(d.numSamples){
+        if(auto* list=d.inputParameterChanges){
+            const int n=std::min<int>(list->getParameterCount(),Count);
+            for(int i=0;i<n;++i){
+                auto* q=list->getParameterData(i);
+                if(!q)continue;
+                auto id=q->getParameterId();
+                if(id>=Count||lanes[id].q)continue;
+                auto& l=lanes[id];
+                l.q=q;l.count=std::min<int32>(q->getPointCount(),end);
+                l.advance(-1,end);
+                if(l.q)next=std::min(next,int(l.at));
+            }
+        }
+    }
+    void apply(int offset,int* values,std::atomic<int>* controls){
+        next=end;
+        for(unsigned i=0;i<Count;i++){
+            auto& l=lanes[i];
+            if(!l.q)continue;
+            if(l.at==offset){
+                values[i]=plain(i,l.value);
+                controls[i]=values[i];
+                l.advance(offset,end);
+            }
+            if(l.q)next=std::min(next,int(l.at));
+        }
+    }
+};
+#endif
 struct Held {int key=0,id=-1;};
 class Plugin final : public IComponent, public IAudioProcessor, public IEditController,
                      public IProcessContextRequirements, public Panel {
@@ -22,7 +67,8 @@ class Plugin final : public IComponent, public IAudioProcessor, public IEditCont
     std::atomic<int> meter{0}, notes[6]{}, rejected{0}, emitted{0}, testing{0}, actualRate{0};
     int last[Count]{}, rate=48000, channels=2, probeAt=-1, cursor=0;
     bool first=true, playing=false, hadTime=false, active=false, busActive=true;
-    int64 nextTime=0;
+    uint64 nextTime=0;
+    double thresholds[spec[Sensitivity].steps+1]{};
     double mix=1.;
     Held held[6];
     int bend[6]{8192,8192,8192,8192,8192,8192};
@@ -98,7 +144,7 @@ class Plugin final : public IComponent, public IAudioProcessor, public IEditCont
     void block(ProcessData& d);
     tresult restore(IBStream* s){
         int32 data[Count+1],n=0;
-        if(!s||s->read(data,sizeof(data),&n)!=kResultOk||n!=sizeof(data)||data[0]!=0x504d4501)return kResultFalse;
+        if(!s||s->read(data,sizeof(data),&n)!=kResultOk||n!=sizeof(data)||data[0]!=StateVersion)return kResultFalse;
         for(unsigned i=0;i<Count;i++) if(data[i+1]<0||data[i+1]>spec[i].steps)return kResultFalse;
         for(unsigned i=0;i<Count;i++)controls[i]=data[i+1];
         dirty=true;
@@ -108,6 +154,7 @@ public:
     Capture capture;
     Plugin(){
         for(unsigned i=0;i<Count;i++) controls[i]=last[i]=spec[i].initial;
+        for(int i=0;i<=spec[Sensitivity].steps;i++)thresholds[i]=.002*std::pow(10.,(12-i)/20.);
         engine.prepare(rate);
     }
     ~Plugin(){if(handler)handler->release();}
@@ -156,7 +203,7 @@ public:
     tresult PLUGIN_API setState(IBStream* s) override {return restore(s);}
     tresult PLUGIN_API setComponentState(IBStream* s) override {return restore(s);}
     tresult PLUGIN_API getState(IBStream* s) override {
-        int32 data[Count+1]={0x504d4501},n=0;
+        int32 data[Count+1]={StateVersion},n=0;
         for(unsigned i=0;i<Count;i++)data[i+1]=controls[i];
         return s&&s->write(data,sizeof(data),&n)==kResultOk&&n==sizeof(data)?kResultOk:kResultFalse;
     }
@@ -244,7 +291,11 @@ public:
     }
 };
 tresult PLUGIN_API Plugin::process(ProcessData& d){
-    // Controls are block-quantized. No changes are read from future blocks.
+    // A parameter flush has no sample stream. v0.1 also quantizes nonempty
+    // blocks. In P6 the timed queues are consumed in block() below.
+#ifdef PME_PHASE6
+    if(!d.numSamples)
+#endif
     if(auto* changes=d.inputParameterChanges){
         for(int i=0;i<std::min<int>(changes->getParameterCount(),Count);i++){
             auto* q=changes->getParameterData(i);
@@ -268,12 +319,19 @@ void Plugin::block(ProcessData& d){
     bool reset=dirty.exchange(false)||panic||failed;
     if(auto* context=d.processContext){
         const bool moving=context->state&ProcessContext::kPlaying;
-        reset|=hadTime && playing && (!moving || nextTime!=context->projectTimeSamples);
-        hadTime=true;playing=moving;nextTime=context->projectTimeSamples+d.numSamples;
+        reset|=hadTime && playing && (!moving || nextTime!=uint64(context->projectTimeSamples));
+        hadTime=true;playing=moving;nextTime=uint64(context->projectTimeSamples)+d.numSamples;
     } else hadTime=false;
     int values[Count];
     for(unsigned i=0;i<Count;i++)values[i]=controls[i];
-    reset|=values[Algorithm]!=last[Algorithm]||values[Encoding]!=last[Encoding]||values[Bypass]!=last[Bypass];
+#ifdef PME_PHASE6
+    Automation points(d);
+    if(points.next==0)points.apply(0,values,controls);
+#endif
+    auto changed=[&]{
+        return values[Algorithm]!=last[Algorithm]||values[Encoding]!=last[Encoding]||values[Bypass]!=last[Bypass];
+    };
+    reset|=changed();
     if(reset||probe){
         silence();
         if(reset)capture.finish();
@@ -287,19 +345,45 @@ void Plugin::block(ProcessData& d){
     // the RPN selector/data ordering. Serialize the explicit test setup.
     // Live playing assumes a configured synth, so never inject an unordered
     // setup burst on the first guitar attack or delay that attack.
-    const bool setupBlock=probeAt>=0 && cursor<179 && script[cursor].d==0;
+    bool setupBlock=probeAt>=0 && cursor<179 && script[cursor].d==0;
     if(setupBlock)wire(script[cursor++]);
-    const double target=last[DryMute]&&!last[Bypass]?0.:1.;
+    double target;
+    Options options;
+    auto configure=[&]{
+        target=last[DryMute]&&!last[Bypass]?0.:1.;
+        options.threshold=thresholds[last[Sensitivity]];
+        options.grace=last[ReleaseTime]+6;
+#ifdef PME_PHASE6
+        options.model=last[Algorithm]?Model::Legacy:Model::Coupled;
+#else
+        options.selective=bool(last[Algorithm]);
+#endif
+    };
+    configure();
     if(first){mix=target;first=false;}
     const double slew=1./(.005*rate);
-    const Options options{bool(last[Algorithm]),.002*std::pow(10.,(12-last[Sensitivity])/20.),last[ReleaseTime]+6};
     auto input=d.inputs[0].channelBuffers32, dry=d.outputs[0].channelBuffers32;
     const auto silent=d.inputs[0].silenceFlags;
-    uint64 silence=(1u<<channels)-1;
+    uint64 silentChannels=(1u<<channels)-1;
     double peak=0;
     for(offset=0;offset<d.numSamples;offset++){
+#ifdef PME_PHASE6
+        if(offset==points.next){
+            points.apply(offset,values,controls);
+            if(changed()){
+                silence();
+                capture.finish();
+                setupBlock=false;
+            }
+            std::copy_n(values,Count,last);
+            configure();
+        }
+#endif
         float x[2]{};
-        for(int c=0;c<channels;c++)if(!(silent&(1u<<c))) x[c]=input[c][offset];
+        for(int c=0;c<channels;c++)if(!(silent&(1u<<c))){
+            float sample=input[c][offset];
+            x[c]=std::isfinite(sample)?sample:0.f;
+        }
         double y=channels==1?x[0]:.5*(double(x[0])+x[1]);
         if(!std::isfinite(y))y=0.;
         peak=std::max(peak,std::abs(y));
@@ -322,10 +406,10 @@ void Plugin::block(ProcessData& d){
         mix+=std::clamp(target-mix,-slew,slew);
         for(int c=0;c<channels;c++){
             dry[c][offset]=mix==0?0.f:float(mix*x[c]);
-            if(dry[c][offset]!=0)silence&=~(uint64(1)<<c);
+            if(dry[c][offset]!=0)silentChannels&=~(uint64(1)<<c);
         }
     }
-    d.outputs[0].silenceFlags=silence;
+    d.outputs[0].silenceFlags=silentChannels;
     if(capture.state==Capture::Recording)capture.progress=capture.frames;
     // Hold a block peak until the editor reads it. Never spin in process().
     int level=int(std::min(1.,peak)*10000);
@@ -353,13 +437,13 @@ public:
     int32 PLUGIN_API countClasses() override{return 1;}
     tresult PLUGIN_API getClassInfo(int32 i,PClassInfo* c) override{
         if(i!=0||!c)return kInvalidArgument;
-        *c=PClassInfo(ClassID,PClassInfo::kManyInstances,kVstAudioEffectClass,"PitchtoMidiEngine");
+        *c=PClassInfo(ClassID,PClassInfo::kManyInstances,kVstAudioEffectClass,Product);
         return kResultOk;
     }
     tresult PLUGIN_API getClassInfo2(int32 i,PClassInfo2* c) override{
         if(i!=0||!c)return kInvalidArgument;
-        *c=PClassInfo2(ClassID,PClassInfo::kManyInstances,kVstAudioEffectClass,"PitchtoMidiEngine",0,
-                       "Fx|Tools","PitchtoMidiEngine","0.1.0",kVstVersionString);
+        *c=PClassInfo2(ClassID,PClassInfo::kManyInstances,kVstAudioEffectClass,Product,0,
+                       "Fx|Tools","PitchtoMidiEngine",Version,kVstVersionString);
         return kResultOk;
     }
     tresult PLUGIN_API createInstance(FIDString cid,FIDString iid,void** p) override{

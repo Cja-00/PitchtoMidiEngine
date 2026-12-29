@@ -1,0 +1,154 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; media-src 'self' file:; style-src 'unsafe-inline'; script-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<title>Focus and Clarity · Listening test</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f4f5ef;color:#17352f;font:16px/1.48 "Segoe UI",system-ui,sans-serif}
+header{background:#14332f;color:white;padding:17px max(16px,calc((100vw - 820px)/2));display:flex;gap:13px;align-items:center;justify-content:space-between;flex-wrap:wrap}
+header span{color:#c6e8d6;font-size:.88rem}h1,h2,p{margin:0}h1{font-size:clamp(1.8rem,4vw,2.4rem);letter-spacing:-.04em}h2{font-size:1.5rem;letter-spacing:-.02em}
+main{max-width:852px;margin:auto;padding:24px 16px 50px}
+small,.small{font-size:.9rem;color:#506562}.muted{font-size:.89rem;color:#506562;margin-top:10px}
+section{background:white;border:1px solid #d3ded8;padding:clamp(14px,3vw,28px);border-radius:15px;margin:17px 0}
+.row{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+button,textarea{font:inherit;color:inherit;background:white;border:1px solid #b7cbc0;border-radius:8px}
+button{font-weight:600;padding:10px 16px;cursor:pointer}button:hover:enabled{background:#eff5ed}
+button[aria-pressed=true]{border-color:#006955;color:#004c3b;background:#e0f3e8}
+button:disabled{opacity:.45;cursor:default}button:focus-visible,textarea:focus-visible{outline:3px solid #cf7527;outline-offset:3px}
+.play{display:grid;grid-template-columns:repeat(3,1fr);gap:11px;margin:18px 0 12px}
+.play button{padding:1.1rem .3rem;background:#17352f;color:#fff;border:0;font-size:1.16rem}
+.play button:hover:enabled{background:#215445}.play button[aria-pressed=true]{background:#006955;color:white}
+#R{color:#1b5143;background:#eef4ed;border:1px solid #bed0c3}#R[aria-pressed=true]{background:#cedfca}
+#audio{width:100%;height:40px}.break{height:1px;background:#d2dfd7;margin:18px 0}
+#numbers{display:flex;gap:6px;flex-wrap:wrap;margin:18px 0 0}#numbers button{padding:8px 13px;font-size:.94rem}
+#numbers button[aria-current=step]{background:#17352f;color:#fff}
+.answers{display:flex;gap:8px;flex-wrap:wrap;margin:10px 0 15px}.answers button{flex:auto;padding:9px 12px}
+label{font-weight:600;font-size:.93rem}textarea{display:block;width:100%;padding:.65rem;margin-top:6px;resize:vertical;font-size:1rem;font-weight:400}
+#next{color:#fff;background:#17352f}#next:hover{background:#006955}#reveal{border-color:#25866a}
+#feedback{font:14px/1.55 Consolas,monospace;background:#f7f9f5}
+#status{color:#1e6856;font-size:.89rem;min-height:1.5rem;margin-top:7px}
+#key{margin:10px 0 18px}.entry{border-bottom:1px solid #d8e2dc;padding:.65rem 0}.entry span{display:block}
+@media(max-width:540px){header{gap:4px}.play{gap:5px}.play button{font-size:1rem}#numbers button{padding:7px 9px}button{padding:10px}.row{gap:8px}.small{font-size:.86rem}}
+</style>
+</head>
+<body>
+<header><strong>PitchtoMidiEngine</strong><span>Private listening test · v0.5 and v0.6</span></header>
+<main>
+<h1>Can you hear the gap?</h1>
+<p>Six short pairs from your existing guitar takes. Start with the volume low. Try A and B in either order, then check the dry guitar. The letters can change meaning from one pair to the next.</p>
+<p class="muted">Some pairs are controls. Listen for clear, separate attacks and natural endings. An honest tie is useful. Nothing plays automatically.</p>
+<nav id="numbers" aria-label="Choose a pair"></nav>
+<section aria-labelledby="title">
+<div class="row"><h2 id="title"></h2><span id="progress" class="small"></span></div>
+<p id="length" class="muted"></p>
+<div class="play"><button id="A">▶ A</button><button id="B">▶ B</button><button id="R">▶ Dry DI</button></div>
+<audio id="audio" controls preload="none" aria-label="Selected excerpt"></audio>
+<div class="row"><span id="playing" class="small" role="status">Choose an excerpt</span><button id="stop">Stop</button></div>
+<div class="break"></div>
+<strong>Which sounds closer to your picking?</strong>
+<div class="answers" id="answers"><button id="opt0">A</button><button id="opt1">B</button><button id="opt2">Same to me</button><button id="opt3">Neither</button><button id="opt4">Unsure</button></div>
+<label>What did you hear?<textarea id="notes" maxlength="900" rows="2" placeholder="Optional. A pick merged, a note cut short, a change in tone…"></textarea></label>
+<div class="break"></div>
+<div class="row"><button id="back">← Previous</button><button id="next">Next pair →</button></div>
+</section>
+<div class="row"><p class="small">Keep the identities hidden until you have finished.</p><button id="reveal">Reveal comparisons</button></div>
+<section id="report" hidden>
+<h2>What you compared</h2>
+<p class="muted">Four pairs use a matching short Surge XT release. The two controls compare envelopes and repeated renders. A synth can sound slightly different on separate passes of exactly the same MIDI.</p>
+<div id="key"></div>
+<label>Listening notes<textarea id="feedback" rows="8" readonly></textarea></label>
+<div class="row"><span id="status" role="status"></span><button id="copy">Copy notes</button></div>
+</section>
+<p class="muted">All audio is local. The clips share one synth gain and use a separate dry reference gain. Each has the same 3 ms fade at its edges. This checks recorded playback. Only live playing can tell you about the feel on your interface. Copy your notes before closing or refreshing.</p>
+</main>
+<script type="application/json" id="trials">__TRIALS__</script>
+<script>
+"use strict";
+const $=id=>document.getElementById(id);
+const tests=JSON.parse($("trials").textContent);
+const answers=["A","B","Same to me","Neither","Unsure"];
+const names={Clarity:"Clarity v0.5 · short",Focus:"Focus v0.6 · short",Original:"Focus v0.6 · Original Release"};
+const letters=["A","B","R"];
+const notes=tests.map(()=>({choice:"",words:""}));
+let index=0, generation=0, current="";
+const audio=$("audio");
+function active(letter){
+ for(const id of letters)$(id).setAttribute("aria-pressed",String(id===letter));
+}
+function stop(){
+ generation++;audio.pause();
+ if(current)audio.currentTime=0;
+ active("");$("playing").textContent="Stopped";
+}
+async function play(letter){
+ stop();const expected=generation;
+ const file=(index+1)+"-"+letter+".wav";
+ if(current!==file){audio.src=file;current=file}
+ $("playing").textContent=letter==="R"?"Dry guitar":"Excerpt "+letter;
+ try{await audio.play();if(expected===generation)active(letter)}
+ catch{if(expected===generation)$("playing").textContent="Open the HTML file beside its WAV files, then press play."}
+}
+function renderReport(){
+ const lines=["PitchtoMidiEngine · Listening test"];
+ let html="";
+ tests.forEach((t,i)=>{
+  const title=(i+1)+". "+t.title+" ("+t.card+" at "+t.start+" s)";
+  const mapping="A — "+names[t.A]+"  /  B — "+names[t.B];
+  const result=notes[i].choice||"Unrated";
+  const info=t.card==="P03"?"Same MIDI and short envelope. Separate receiver passes.":t.B==="Original"||t.A==="Original"?"Same MIDI and tracker. Different envelope.":"Same short envelope. Different tracker.";
+  const same=t.identical?" The two crops are sample-identical.":"";
+  html+='<div class="entry"><b>'+title+" · "+result+'</b><span>'+mapping+'</span><span class="small">'+info+same+'</span></div>';
+  if(notes[i].choice||notes[i].words.trim())lines.push("",title+" · "+result,mapping,notes[i].words.trim());
+ });
+ $("key").innerHTML=html;
+ $("feedback").value=lines.join("\n").trim();
+}
+function status(){
+ $("progress").textContent=notes.filter(n=>n.choice).length+" of "+tests.length+" rated";
+ $("numbers").innerHTML=tests.map((t,i)=>'<button data-pos="'+i+'" '+(i===index?'aria-current="step"':'')+' aria-label="Pair '+(i+1)+(notes[i].choice?', rated':'')+'">'+(i+1)+(notes[i].choice?" ✓":"")+'</button>').join("");
+ answers.forEach((t,i)=>$("opt"+i).setAttribute("aria-pressed",String(notes[index].choice===t)));
+ $("status").textContent="";
+ if(!$("report").hidden)renderReport();
+}
+function draw(){
+ stop();current="";audio.removeAttribute("src");audio.load();
+ const t=tests[index];
+ $("title").textContent=(index+1)+" · "+t.title;
+ $("length").textContent=(t.end-t.start).toFixed(1)+" seconds per excerpt";
+ $("playing").textContent="Choose an excerpt";
+ $("back").disabled=index===0;
+ $("next").textContent=index===tests.length-1?"Finish":"Next pair →";
+ $("notes").value=notes[index].words;status();
+}
+for(const id of letters)$(id).addEventListener("click",()=>play(id));
+$("stop").addEventListener("click",stop);
+audio.addEventListener("play",()=>{if(current)active(current.split("-")[1][0])});
+audio.addEventListener("pause",()=>{if(audio.paused)active("")});
+audio.addEventListener("ended",()=>active(""));
+$("numbers").addEventListener("click",e=>{
+ const item=e.target.closest("[data-pos]");if(item){index=Number(item.dataset.pos);draw()}
+});
+answers.forEach((choice,i)=>$("opt"+i).addEventListener("click",()=>{
+ notes[index].choice=notes[index].choice===choice?"":choice;status();
+}));
+$("notes").addEventListener("input",()=>{notes[index].words=$("notes").value;status()});
+$("back").addEventListener("click",()=>{if(index>0){index--;draw()}});
+$("next").addEventListener("click",()=>{
+ if(index<tests.length-1){index++;draw()}
+ else{stop();$("reveal").focus();$("reveal").scrollIntoView({block:"center"})}
+});
+$("reveal").addEventListener("click",()=>{
+ stop();$("report").hidden=!$("report").hidden;
+ $("reveal").textContent=$("report").hidden?"Reveal comparisons":"Hide comparisons";
+ if(!$("report").hidden){renderReport();$("report").scrollIntoView({block:"start"})}
+});
+$("copy").addEventListener("click",async()=>{
+ try{await navigator.clipboard.writeText($("feedback").value);$("status").textContent="Copied."}
+ catch{$("feedback").focus();$("feedback").select();$("status").textContent="Selected. Press Ctrl+C to copy."}
+});
+draw();
+</script>
+</body>
+</html>

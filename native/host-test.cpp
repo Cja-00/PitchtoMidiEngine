@@ -113,9 +113,35 @@ static void detector(IPluginFactory* f,const char* path){
         CHECK(std::fread(audio.data(),sizeof(float),n,input)==unsigned(n));
         CHECK(std::fread(refs.data(),sizeof(int)*6,notes,input)==unsigned(notes));
         std::vector<std::array<int,5>> common;
+#ifdef PME_PHASE6
+        // Reuse the old Joint goldens for the fallback. For Ensemble,
+        // compare the entire wire stream to direct causal analysis.
+        if(selective){
+            Engine core;core.prepare(rate);
+            Options opts;opts.model=Model::Coupled;
+            refs.clear();
+            for(int u=0;u<n-1;u++){
+                Batch b;core.push(audio[u],opts,b);
+                CHECK(!b.overflow);
+                for(int j=0;j<b.n;j++){
+                    const auto& m=b.e[j];
+                    if(m.kind==Bend)common.push_back({u+1,m.channel-1,kPitchBend,m.value&127,m.value>>7});
+                    else{
+                        CHECK(m.kind==On || m.kind==Off);
+                        refs.push_back({u+1,m.kind==On,m.channel-1,m.value,m.id,m.amount});
+                    }
+                }
+            }
+            CHECK(!refs.empty());
+        }
+#endif
         for(int run=0;run<3;run++){
             Host h(f,rate,run==0?1:2,0,run==1);
+#ifdef PME_PHASE6
+            if(!selective)h.ctl->setParamNormalized(Algorithm,1);
+#else
             h.ctl->setParamNormalized(Algorithm,selective);
+#endif
             std::vector<std::array<int,5>> messages;
             int step=0,k=0,order[]={32,128,64,256,48,96,192};
             bool mute=run==1;
@@ -143,19 +169,19 @@ static void detector(IPluginFactory* f,const char* path){
                         std::array<int,6> actual{delivery,int(on),on?e.noteOn.channel:e.noteOff.channel,
                             on?e.noteOn.pitch:e.noteOff.pitch,on?e.noteOn.noteId:e.noteOff.noteId,
                             on?int(std::round(e.noteOn.velocity*127)):0};
-                        CHECK(k<notes&&refs[k]==actual);k++;
+                        CHECK(k<int(refs.size())&&refs[k]==actual);k++;
                     }
                 }
                 at+=width;
             }
-            CHECK(h.panel->current(7)==0&&k==notes);
-            if(!run)common=messages;
+            CHECK(h.panel->current(7)==0&&k==int(refs.size()));
+            if(!run&&common.empty())common=messages;
             else CHECK(common==messages);
         }
         ++cases;
     }
     CHECK(cases==16);std::fclose(input);
-    std::puts("48 native fixture passes, JS note timing, IDs, velocity and dry parity verified.");
+    std::puts("48 native fixture passes, note timing, IDs, velocity and dry parity verified.");
 }
 
 #ifdef __APPLE__
@@ -248,19 +274,58 @@ static void timing(IPluginFactory* f){
     int header[4];
     while(std::fread(header,sizeof(int),4,stdin)==4){
         const int rate=header[0],n=header[1],mode=header[2],width=header[3];
-        CHECK((rate==44100||rate==48000)&&n>0&&n<=8*rate&&width>=0&&width<=256);
+        CHECK((rate==44100||rate==48000)&&n>0&&n<=240*rate&&width>=-1&&width<=256);
+#ifdef PME_PHASE6
+        CHECK(mode>=0&&mode<32);
+        bool muted=!(mode&2);
+        Host h(f,rate,2,0,muted);
+        h.ctl->setParamNormalized(Algorithm,mode&1);
+        if(mode&16)h.panel->action(StartCapture);
+        double gain=muted?0.:1.;
+#else
+        CHECK(width>=0);
         Host h(f,rate,2,0,true);
         h.ctl->setParamNormalized(Algorithm,mode);
+#endif
         h.queue.data.reserve(1024);
         std::vector<float> x(n);CHECK(std::fread(x.data(),4,n,stdin)==unsigned(n));
         int pos=0,misses=0,pattern[]={32,128,64,256,48,96,192};
         double sum=0,peakRatio=0;
         std::vector<double> times;
         std::vector<std::array<int,6>> events;
+#ifdef PME_PHASE6
+        uint32 seed=0x504d4506;
+#endif
         while(pos<n){
+#ifdef PME_PHASE6
+            if(width<0&&times.size()%7==0){
+                for(int j=6;j>0;j--){
+                    seed=1664525u*seed+1013904223u;
+                    std::swap(pattern[j],pattern[seed%unsigned(j+1)]);
+                }
+            }
+            int count=std::min(n-pos,width>0?width:pattern[times.size()%7]);
+            if((mode&4)&&(times.size()%29==3 || times.size()%29==7 || times.size()%29==9)){
+                muted=!muted;
+                h.ctl->setParamNormalized(DryMute,muted);
+            }
+            for(int i=0;i<count;i++)h.input[0][i]=h.input[1][i]=x[pos+i];
+            double t=h.process(count,nullptr,0,mode&8);
+            const auto buf=mode&8?h.src:h.dst;
+            bool zero=true;
+            for(int i=0;i<count;i++){
+                double increment=1./(.005*rate);
+                gain+=std::clamp((muted?0.:1.)-gain,-increment,increment);
+                float expected=float(x[pos+i]*gain);
+                CHECK(buf[0][i]==expected&&buf[1][i]==expected);
+                zero&=expected==0;
+            }
+            CHECK(h.outputSilence==unsigned(zero?3:0));
+#else
             int count=width?width:pattern[times.size()%7];
             for(int i=0;i<count;i++)h.input[0][i]=h.input[1][i]=pos+i<n?x[pos+i]:0.f;
             double t=h.process(count);
+#endif
             times.push_back(t);sum+=t;
             double ratio=t*rate/(1e6*count);
             misses+=ratio>1;peakRatio=std::max(peakRatio,ratio);

@@ -16,7 +16,7 @@ cmake -S native -B "$build" -G 'Unix Makefiles' -DCMAKE_BUILD_TYPE=Release \
   -DPME_BUILD_VST3=ON -DVST3_ROOT="$sdk"
 cmake --build "$build" --parallel 3
 ctest --test-dir "$build" --output-on-failure
-version=$(awk '/^project\(PitchtoMidiEngine VERSION / {print $3}' native/CMakeLists.txt)
+version=$(awk '/^[[:space:]]*project\(PitchtoMidiEngine VERSION / {print $3}' native/CMakeLists.txt)
 zip="PitchtoMidiEngine-$version-macOS-Universal.zip"
 cd "$build"
 ditto -c -k --keepParent PitchtoMidiEngine.vst3 "$zip"

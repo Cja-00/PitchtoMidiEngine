@@ -1,0 +1,145 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; media-src 'self' file:; base-uri 'none'; form-action 'none'">
+<title>P02 · Inside the third Cmaj7</title>
+<style>
+:root{color-scheme:light dark;--paper:#f2f5f5;--ink:#132927;--sub:#4c6161;--surface:white;--faint:#e7edec;
+--accent:#007665;--reference:#596484;--fault:#b44125;--marker:#152b2d}
+@media(prefers-color-scheme:dark){
+:root{--paper:#101b20;--ink:#f4f7f7;--sub:#bccacc;--surface:#19272c;--faint:#2e3e43;
+--accent:#67dec0;--reference:#adbaff;--fault:#ff9777;--marker:#f0f4f4}}
+*{box-sizing:border-box}
+body{background:var(--paper);color:var(--ink);font:15px/1.5 "Segoe UI",system-ui,sans-serif;margin:0}
+main{max-width:940px;margin:auto;padding:32px clamp(12px,3vw,34px)}
+h1,h2,p{margin:0}
+h1{font-size:clamp(25px,4vw,36px);line-height:1.2;letter-spacing:-.035em}
+h2{font-size:17px;font-weight:600}
+.strap{font-size:12px;letter-spacing:.135em;color:var(--accent);font-weight:700;text-transform:uppercase}
+.lede{max-width:78ch;margin-top:10px}
+small,.muted,footer{font-size:13px;color:var(--sub)}
+nav,.top,.readout,.time{display:flex;align-items:center;justify-content:space-between;gap:7px 14px;flex-wrap:wrap}
+nav{margin:18px 0 12px}
+button{background:var(--surface);color:var(--ink);padding:8px 14px;border:1px solid var(--sub);
+border-radius:7px;font:inherit;cursor:pointer}
+button[aria-pressed=true]{background:var(--ink);color:var(--surface);border-color:var(--ink)}
+nav>div{display:flex;gap:6px;flex-wrap:wrap}
+section{margin-bottom:12px;padding:16px 20px;border-radius:12px;background:var(--surface)}
+.top{margin-bottom:12px}
+audio{width:min(100%,310px);max-width:100%;height:40px}
+.chart{position:relative;margin:0 4px 0 35px}
+.lane{position:relative;height:13px;border-radius:3px;margin:6px 0;background:var(--faint)}
+.name{font-size:12px;color:var(--sub);position:absolute;right:calc(100% + 9px);top:-3px}
+.note{position:absolute;top:0;bottom:0;background:var(--accent);border-radius:2px}
+#di .note{background:var(--reference)}
+.note.low{background:var(--fault)}
+.marker{pointer-events:none;position:absolute;width:2px;top:-3px;bottom:-3px;background:var(--marker)}
+.time{margin:4px 0 0 35px;font-size:12px;color:var(--sub);font-variant-numeric:tabular-nums}
+.readout{margin-top:10px;font-size:14px}
+.readout b{font-weight:600}
+#live b{color:var(--fault)}
+footer{padding:8px 4px 18px;max-width:98ch}
+details{margin:10px 0}
+summary{cursor:pointer;font-weight:600}
+details p{margin-top:5px}
+@media(max-width:590px){section{padding:14px}audio{width:100%}main{padding-top:20px}nav>div{width:100%}
+button{flex:1 1 auto;min-height:44px;font-size:14px}}
+</style>
+</head>
+<body>
+<main>
+<header>
+  <p class="strap">P6 Ensemble &nbsp; / &nbsp; P02 &nbsp; / &nbsp; 48 kHz</p>
+  <h1>Inside the third Cmaj7</h1>
+  <p class="lede">The same guitar attack reached P6 at two different points in its analysis cycle. Compare the four-note roll with the low C2 that took over in Live.</p>
+</header>
+<nav aria-label="Visible interval">
+  <div><button id="full" aria-pressed="true">Whole chord</button><button id="zoom" aria-pressed="false">First 400 ms</button></div>
+  <span class="muted" id="mark"></span>
+</nav>
+<div id="panels" aria-live="polite"></div>
+<footer>
+  <p>Keep monitoring low. Playback uses the complete 7.08 s excerpt in either view. The bars show intended note intervals on the DI row and saved MIDI note lifetimes on the synth rows. They omit pitch changes.</p>
+  <details>
+    <summary>Why the pitch check missed the error</summary>
+    <p id="explain"></p>
+    <p>The isolated sender and the Live recording both use channel bends and Surge XT. Playing the recorded DI through the isolated sender with 64 samples of extra leading silence reproduced all 400 saved Live notes across the five performances. No adjustment was made to the recorded audio timing.</p>
+    <p>All excerpts start at P02 sample 1,042,560. Each uses the same level reduction and 3 ms boundary fades. The direct recording came from the receiver host, the Live recording from the synth post-mixer track. This is a labelled diagnostic. Run the blind listening check first if you want independent impressions.</p>
+  </details>
+</footer>
+</main>
+<script id="data" type="application/json"><!--P02_DATA--></script>
+<script>
+"use strict";
+const el=id=>document.getElementById(id);
+const r=JSON.parse(el("data").textContent);
+const labels={di:"Mixed guitar DI",direct:"Isolated P6 → Surge",live:"Live 11 → P6 → Surge"};
+const keys={71:"B4",64:"E4",55:"G3",48:"C3",36:"C2"};
+const ms=n=>Math.round(n*1000/r.rate);
+const players=[];
+function add(p,tag,text,cls){
+  const e=document.createElement(tag);
+  if(cls)e.className=cls;
+  if(text!=null)e.textContent=text;
+  p.append(e);
+  return e;
+}
+const cards=Object.keys(labels).map(id=>{
+  const panel=add(el("panels"),"section");
+  panel.id=id;
+  const top=add(panel,"div",null,"top");
+  add(top,"h2",labels[id]);
+  const audio=add(top,"audio");
+  audio.controls=true;
+  audio.preload="metadata";
+  audio.src=id+".wav";
+  audio.setAttribute("aria-label","Play "+labels[id]);
+  audio.addEventListener("play",()=>{for(const other of players)if(other!==audio)other.pause()});
+  players.push(audio);
+  return {id,host:add(panel,"div")};
+});
+function draw(short){
+  const end=short?r.start+r.rate*.4:r.end;
+  const mark=short?r.start+r.rate*.2:r.probe;
+  const percent=t=>100*(t-r.start)/(end-r.start)+"%";
+  el("full").setAttribute("aria-pressed",String(!short));
+  el("zoom").setAttribute("aria-pressed",String(short));
+  el("mark").textContent="Marker at "+(mark/r.rate).toFixed(3)+" s in P02";
+  for(const {id,host} of cards){
+    host.replaceChildren();
+    const chart=add(host,"div",null,"chart");
+    const notes=r.notes[id];
+    for(const key of [71,64,55,48,36]){
+      const lane=add(chart,"div",null,"lane");
+      add(lane,"span",keys[key],"name");
+      const spans=[];
+      for(const n of notes.filter(n=>n.key===key&&n.on<end)){
+        const a=Math.max(n.on,r.start),b=Math.min(n.off,end);
+        if(b<=a)continue;
+        const bar=add(lane,"span",null,"note"+(key===36?" low":""));
+        bar.style.left=percent(a);
+        bar.style.width=percent(r.start+b-a);
+        spans.push(ms(n.on-r.start)+" to "+ms(n.off-r.start)+" ms");
+      }
+      lane.setAttribute("role","img");
+      lane.setAttribute("aria-label",keys[key]+(spans.length?" from "+spans.join(", "):" absent"));
+    }
+    add(chart,"span",null,"marker").style.left=percent(mark);
+    const ticks=add(host,"div",null,"time");
+    for(const t of [r.start,(r.start+end)/2,end])add(ticks,"span",((t-r.start)/r.rate).toFixed(2)+" s");
+    const row=add(host,"div",null,"readout");
+    const active=notes.filter(n=>n.on<=mark&&mark<n.off).sort((a,b)=>a.key-b.key);
+    add(row,"b","At marker  ·  "+(active.map(n=>keys[n.key]).join("  ")||"Silent"));
+    const first=notes.find(n=>n.key===48);
+    add(row,"span","C3 duration  ·  "+(first?ms(first.off-first.on).toLocaleString("en")+" ms":"absent"),"muted");
+  }
+}
+el("explain").textContent="The four measured peaks in Live were "+r.peaks.join(", ")+" Hz. The first three are harmonics of C2. Only C2 and B4 had active MIDI notes at the whole-chord marker.";
+el("full").addEventListener("click",()=>draw(false));
+el("zoom").addEventListener("click",()=>draw(true));
+draw(false);
+</script>
+</body>
+</html>

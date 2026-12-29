@@ -1,0 +1,260 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<title>PitchtoMidiEngine · Fast picks</title>
+<style>
+:root {
+  color-scheme:light dark;
+  --paper:#f5f5f0;--surface:#fff;--ink:#162b2e;--muted:#526466;--line:#d5ddda;
+  --now:#006c61;--prior:#675498;--accent:#a84217;--well:#eef2ef;--tint:#ddf2eb;
+}
+@media(prefers-color-scheme:dark){
+  :root{--paper:#101a1d;--surface:#192629;--ink:#f1f6f1;--muted:#b3c4c2;--line:#354647;
+        --now:#5dd7c3;--prior:#c8b7ff;--accent:#ffaf80;--well:#253437;--tint:#17453d}
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--paper);color:var(--ink);font:15px/1.5 "Segoe UI",system-ui,sans-serif;font-variant-numeric:tabular-nums}
+main{max-width:1130px;margin:0 auto;padding:40px clamp(15px,4vw,50px)}
+header,.options,.row,.bar,.compare{display:flex;gap:14px;flex-wrap:wrap;align-items:center}
+header,.row{justify-content:space-between}
+header{align-items:end;margin-bottom:22px}
+h1,h2,h3,p{margin:0}
+h1{letter-spacing:-.045em;font-size:clamp(28px,4.5vw,46px);line-height:1.08}
+h2{letter-spacing:-.02em;font-size:21px}
+h3{font-size:16px}
+small,.muted,footer,label{font-size:13px;color:var(--muted)}
+.kicker{color:var(--now);font-size:12px;font-weight:700;letter-spacing:.13em;text-transform:uppercase;margin:0 0 8px}
+section{background:var(--surface);border:1px solid var(--line);border-radius:16px;padding:clamp(14px,2.6vw,28px);margin:16px 0}
+label{display:grid;gap:4px;font-weight:500;min-width:0}
+select,button{border:1px solid var(--line);color:var(--ink);font:inherit;font-size:14px;background:var(--surface);padding:9px 12px;border-radius:8px;max-width:100%;cursor:pointer}
+:focus-visible{outline:3px solid var(--now);outline-offset:3px}
+button:enabled:hover,button[aria-pressed=true]{background:var(--tint);color:var(--now);border-color:var(--now)}
+button:disabled{opacity:.4;cursor:default}
+input{accent-color:var(--now);width:100%}
+.options{align-items:end;margin-bottom:12px}
+#context{max-width:860px}
+#quick{display:flex;flex-wrap:wrap;gap:7px;margin:17px 0 12px}
+#quick button{font-size:13px;padding:7px 10px}
+.scroll{overflow-x:auto}
+table{width:100%;white-space:nowrap;border-collapse:collapse;text-align:right}
+th,td{font-weight:400;padding:9px 10px;border-bottom:1px solid var(--line)}
+th:first-child,td:first-child{text-align:left;padding-left:0}
+th:last-child,td:last-child{padding-right:0}
+thead th{color:var(--muted);font-size:13px}
+tbody th{font-weight:600}
+.bars{display:grid;gap:8px;margin:18px 0 12px}
+.bar{display:grid;grid-template-columns:96px 1fr 100px;gap:10px}
+.bar b{font-size:14px}
+.bar strong{text-align:right}
+.rail{height:17px;background:var(--well);border-radius:4px;overflow:hidden}
+.rail span{display:block;height:100%;background:currentColor}
+.now{color:var(--now)}
+.prior{color:var(--prior)}
+.alert{color:var(--accent)}
+#delta{margin:10px 0 14px}
+#inspector{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin:14px 0 0}
+#inspector>div{border:1px solid var(--line);border-radius:10px;padding:16px}
+#inspector p{margin:5px 0;font-size:14px}
+#inspector h3{display:flex;flex-wrap:wrap;gap:6px;justify-content:space-between}
+#marker{font-weight:600}
+#scope,#extrasIntro{margin-top:10px}
+.tick{display:grid;grid-template-columns:96px 1fr 100px;gap:10px}
+.axis{position:relative;height:21px;color:var(--muted);font-size:12px}
+.axis>span{position:absolute;transform:translateX(-50%)}
+.plot{background:var(--well);position:relative;height:18px;border-radius:5px}
+.plot i{position:absolute;top:0;height:100%;background:currentColor;border-radius:5px}
+.plot em{position:absolute;top:-4px;bottom:-4px;opacity:.7;border-left:1px dashed var(--muted)}
+#list{max-height:285px}
+#list table{font-size:14px}
+details{margin-top:18px}
+summary{cursor:pointer;font-weight:600}
+footer{max-width:840px;margin:22px 0}
+@media(max-width:650px){
+  main{padding-top:24px}
+  .bar,.tick{grid-template-columns:62px 1fr 80px;gap:9px;font-size:13px}
+  .bar b{font-size:12px}
+  #inspector{grid-template-columns:1fr}
+  .options label{flex:1 1 150px}
+  .row{gap:8px}
+}
+</style>
+</head>
+<body>
+<main>
+<header>
+  <div><p class="kicker">PitchtoMidiEngine &nbsp; / &nbsp; v0.4.0</p><h1>Did each pick get a note?</h1></div>
+  <div class="muted">Private development takes &nbsp; · &nbsp; 48 kHz</div>
+</header>
+<section>
+  <div class="options">
+    <label>Measurement<select id="source"><option value="scheduled">Installed plugins · 64 samples</option><option value="live">Live 11 · internal clips</option></select></label>
+    <label>Passage<select id="take"><option value="all">All three takes</option><option value="P01">Scale · all speeds</option><option value="P03">String skips</option><option value="P04">Whole-tone riff</option></select></label>
+    <label>Deadline<select id="limit"><option value="20">20 ms</option><option value="30">30 ms</option><option value="50">50 ms</option><option value="80">80 ms</option></select></label>
+  </div>
+  <p id="context" class="muted"></p>
+  <div id="quick" aria-label="Sections"></div>
+  <h2 id="title"></h2>
+  <div class="bars" id="bars"></div>
+  <p id="delta" aria-live="polite"></p>
+  <div class="scroll">
+    <table><thead><tr><th>Tracker</th><th>Clean by deadline</th><th>Median</th><th>p95</th><th>Missed</th><th>Merged</th><th>Extra</th><th>Cut early</th><th>Hung</th></tr></thead>
+    <tbody id="stats"></tbody></table>
+  </div>
+  <p id="scope" class="muted"></p>
+</section>
+<section>
+  <div class="row">
+    <h2>Pick by pick</h2>
+    <label>Show<select id="filter"><option value="all">All intended attacks</option><option value="won">Gained by the deadline</option><option value="lost">Lost by the deadline</option><option value="late">Articulate past the deadline or missing</option><option value="merge">Articulate merged a repeat</option><option value="cut">Articulate cut early or hung</option><option value="rest">Live rests after the pick</option></select></label>
+  </div>
+  <div id="browse">
+    <div class="row" style="margin:16px 0 6px">
+      <span id="marker" aria-live="polite"></span>
+      <div class="compare"><button id="prev" type="button" aria-label="Previous pick">←</button><span class="muted" id="counter"></span><button id="next" type="button" aria-label="Next pick">→</button></div>
+    </div>
+    <input type="range" id="position" min="0" max="1" value="0" aria-label="Pick in selection">
+    <p id="note" class="muted"></p>
+    <div class="bars" id="delays"></div>
+    <div id="inspector"></div>
+  </div>
+  <p id="empty" class="muted"></p>
+  <details><summary id="showExtras">Extra starts</summary>
+    <p class="muted" id="extrasIntro"></p>
+    <div id="list" class="scroll"></div>
+  </details>
+</section>
+<footer>
+  Every intended attack stays in the deadline denominator. A clean start also has no earlier unmatched trigger in its window. Median and p95 use matched attacks only, with early values counted as zero. A merged repeat belongs to the missed count. A hang exceeds the latest plausible end by 200 ms. The recordings informed development. Results do not predict an individual player's latency or preference.
+</footer>
+</main>
+<script type="application/json" id="data"><!--DATA--></script>
+<script>
+'use strict';
+const data=JSON.parse(document.getElementById('data').textContent);
+const el=id=>document.getElementById(id);
+const arms=['Rapid','Articulate'], colors=['prior','now'];
+const sections={
+  all:'All sections',slow:'Slow ascent',restart:'Restart',return:'Up and down',fast:'Fastest ascent',
+  skip1:'Skips 1',skip2:'Skips 2',riff1:'Riff 1',riff2:'Riff 2',riff3:'Riff 3'
+};
+let current='all', limit=20, notes=[], extras=[], selected=[], pos=0;
+const text=(id,t)=>{el(id).textContent=t;};
+const good=r=>r.hit&&r.beforeOff&&r.ms<=limit;
+const ms=t=>t.toFixed(1)+' ms';
+const signed=t=>(t>0?'+':'')+t.toFixed(1);
+const pitch=k=>['C','D♭','D','E♭','E','F','F♯','G','A♭','A','B♭','B'][k%12]+(Math.floor(k/12)-1);
+function tableRow(name,cols){
+  return '<tr><th>'+name+'</th>'+cols.map(v=>'<td>'+v+'</td>').join('')+'</tr>';
+}
+function line(i,inside,right){
+  return '<div class="bar '+colors[i]+'"><b>'+arms[i]+'</b>'+inside+'<strong>'+right+'</strong></div>';
+}
+function update(){
+  const live=el('source').value==='live', take=el('take').value;
+  limit=Number(el('limit').value);
+  const cards=data[el('source').value].filter(c=>take==='all'||c.card===take);
+  const group=cards.flatMap(c=>c.items);
+  const names=['all',...new Set(group.map(n=>n.section))];
+  if(!names.includes(current)) current='all';
+  el('quick').replaceChildren();
+  names.forEach(s=>{
+    const btn=document.createElement('button');
+    btn.textContent=sections[s];
+    btn.setAttribute('aria-pressed',String(current===s));
+    btn.onclick=()=>{current=s;update();};
+    el('quick').append(btn);
+  });
+  text('context',live?
+    'Saved MIDI from two Live sessions and the recorded Surge XT output. The running analysis clock had different starting phases. The interface is outside this measurement.':
+    'Same starting phase and input. Delivery includes measured processing time and the wait for the next output block. The interface and synth are outside this measurement.');
+  notes=group.filter(n=>current==='all'||n.section===current);
+  const lo=Math.min(...notes.map(n=>n.start)), hi=Math.max(...notes.map(n=>n.end));
+  const active=cards.filter(c=>current==='all'||c.items.some(n=>n.section===current));
+  extras=arms.map((_,i)=>active.flatMap(c=>c.extras[i].filter(e=>current==='all'||(e.time>=lo&&e.time<hi)).map(e=>({...e,card:c.card}))));
+  text('title','Correct starts within '+limit+' ms');
+  const counts=arms.map((_,i)=>notes.filter(n=>good(n.results[i])).length);
+  el('bars').innerHTML=arms.map((_,i)=>line(i,'<div class="rail"><span style="width:'+(counts[i]*100/notes.length)+'%"></span></div>',counts[i]+' / '+notes.length)).join('');
+  const won=notes.filter(n=>!good(n.results[0])&&good(n.results[1])).length;
+  const lost=notes.filter(n=>good(n.results[0])&&!good(n.results[1])).length;
+  text('delta','Articulate gained '+won+' and lost '+lost+' at this deadline. Both delivered '+(counts[1]-won)+'. Neither delivered '+(notes.length-counts[0]-won)+'.');
+  el('stats').innerHTML=arms.map((name,i)=>{
+    const z=notes.map(n=>n.results[i]);
+    const times=z.filter(r=>r.hit).map(r=>Math.max(0,r.ms)).sort((a,b)=>a-b);
+    const k=times.length;
+    const med=k?ms((times[Math.floor(k/2)]+times[Math.floor((k-1)/2)])/2):'—';
+    const p95=k?ms(times[Math.ceil(.95*k)-1]):'—';
+    return tableRow(name,[z.filter(r=>good(r)&&!r.wrong).length,med,p95,z.length-k,
+      z.filter(r=>r.merged).length,extras[i].length,z.filter(r=>r.early).length,z.filter(r=>r.hanging).length]);
+  }).join('');
+  text('scope',current==='all'?'Extra starts include silence before, between and after phrases.':'Extra starts cover the first labelled attack to the last labelled end in this section.');
+  const rows=extras.flatMap((x,i)=>x.map(e=>tableRow(arms[i],[e.card,e.time.toFixed(3)+' s',pitch(Math.round(e.pitch)),e.pitch.toFixed(2),
+    e.duration==null?'Open':ms(e.duration),e.tags.join(', ')||'—',e.reason||'—'])));
+  text('showExtras','Extra starts · '+extras[0].length+' Rapid / '+extras[1].length+' Articulate');
+  text('extrasIntro','Time is relative to the start of each take. A tag describes proximity to a label. It cannot establish the physical cause.');
+  el('list').innerHTML=rows.length?'<table><thead>'+tableRow('Tracker',['Take','Time','Nearest','MIDI pitch','Length','Tags','Start decision'])+'</thead><tbody>'+rows.join('')+'</tbody></table>':'None in selection.';
+  if(!live&&el('filter').value==='rest') el('filter').value='all';
+  el('filter').querySelector('[value="rest"]').disabled=!live;
+  filter();
+}
+function filter(){
+  const f=el('filter').value;
+  selected=notes.filter(n=>{
+    const [a,b]=n.results;
+    return f==='all'||(f==='won'&&!good(a)&&good(b))||(f==='lost'&&good(a)&&!good(b))||
+      (f==='late'&&!good(b))||(f==='merge'&&b.merged)||(f==='cut'&&(b.early||b.hanging))||
+      (f==='rest'&&b.gap);
+  });
+  pos=0;
+  text('empty',selected.length?'':'No picks match this filter. Choose another passage or filter.');
+  el('browse').hidden=!selected.length;
+  if(!selected.length) return;
+  el('position').max=String(selected.length-1);
+  el('position').disabled=selected.length===1;
+  render();
+}
+function detail(n,r,i){
+  const status=!r.hit?(r.merged?'Merged':'Missed'):!r.beforeOff?'Past the end':r.wrong?'Stray first':good(r)?'Clean in time':'Past deadline';
+  const lines=['<h3 class="'+colors[i]+'">'+arms[i]+'<span class="'+(good(r)&&!r.wrong?'':'alert')+'">'+status+'</span></h3>'];
+  if(r.hit){
+    lines.push('<p>'+signed(r.ms)+' ms from the marked pick. The label allows '+signed(r.bounds[0])+' to '+signed(r.bounds[1])+' ms.</p>');
+    lines.push('<p>Initial pitch '+signed(r.error)+' cents · velocity '+r.velocity+'</p>');
+    if(r.reason) lines.push('<p>'+r.reason+' · voice '+r.voice+' · channel '+r.channel+'</p>');
+    const rel=r.release==null?'Open':signed(r.release)+' ms from the marked end';
+    lines.push('<p>Release '+rel+(r.hanging?' · hang':r.early?' · early cut':r.late?' · late':'')+'</p>');
+  }else{
+    lines.push('<p>'+(r.merged?'The old pitch continued across the next pick. No separate start matched.':'No distinct start matched this attack in the 80 ms window.')+'</p>');
+  }
+  if(r.gap){
+    const gap=r.gap;
+    lines.push('<p>In the following '+ms(gap.length)+' rest, the longest quiet span was '+ms(gap.quiet)+'. '+
+      (!gap.eligible?'Excluded for a missed or cut note.':gap.quiet>=10?'Cleared 10 ms.':'Under 10 ms.')+'</p>');
+  }
+  return '<div>'+lines.join('')+'</div>';
+}
+function render(){
+  const n=selected[pos];
+  el('prev').disabled=pos===0;
+  el('next').disabled=pos===selected.length-1;
+  el('position').value=String(pos);
+  text('counter',(pos+1)+' / '+selected.length);
+  text('marker',n.id+' · '+pitch(n.key)+' · MIDI '+n.key+' · '+(440*Math.pow(2,(n.key-69)/12)).toFixed(2)+' Hz');
+  text('note',sections[n.section]+' · '+n.start.toFixed(3)+' s into the take · '+ms((n.end-n.start)*1000)+' marked length · '+n.confidence+' label');
+  el('delays').innerHTML='<div class="tick"><span></span><div class="axis">'+[0,20,40,60,80].map(x=>'<span style="left:'+(x*1.25)+'%">'+x+'</span>').join('')+'</div><span></span></div>'+
+    n.results.map((r,i)=>line(i,'<div class="plot">'+(r.hit?'<i style="width:'+Math.max(.35,Math.min(100,r.ms*1.25))+'%"></i>':'')+
+      '<em style="left:'+(limit*1.25)+'%"></em></div>',r.hit?ms(r.ms):r.merged?'Merged':'Missed')).join('');
+  el('inspector').innerHTML=n.results.map((r,i)=>detail(n,r,i)).join('');
+}
+el('take').onchange=()=>{current='all';update();};
+el('source').onchange=update;
+el('limit').onchange=update;
+el('filter').onchange=filter;
+el('prev').onclick=()=>{if(pos>0){pos--;render();}};
+el('next').onclick=()=>{if(pos+1<selected.length){pos++;render();}};
+el('position').oninput=()=>{pos=Number(el('position').value);render();};
+update();
+</script>
+</body>
+</html>

@@ -1,0 +1,375 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<title>Session B · Attack and sustain review</title>
+<style>
+:root {
+  color-scheme:light dark;
+  --paper:#f3f5f2;--card:#fff;--ink:#172b30;--soft:#4d6268;--line:#d4dfdd;
+  --track:#e8efef;--p6:#007669;--v01:#63559c;--mg3:#a45415;--alert:#ab3334;
+  --shadow:#092c3310;
+}
+@media(prefers-color-scheme:dark){
+  :root{--paper:#111a1e;--card:#19262b;--ink:#f0f7f6;--soft:#b3c5c9;--line:#36484c;
+    --track:#2b3b42;--p6:#67d5be;--v01:#c4b4fe;--mg3:#ffb375;--alert:#ff9b91;--shadow:#0002}
+}
+* {box-sizing:border-box}
+body {margin:0;background:var(--paper);color:var(--ink);font:15px/1.48 "Segoe UI",system-ui,sans-serif}
+main {max-width:1200px;margin:auto;padding:32px clamp(12px,3vw,40px) 50px}
+h1,h2,p,dl,dd {margin:0}
+h1 {font-size:clamp(26px,3vw,37px);letter-spacing:-.04em;line-height:1.18}
+h2 {font-size:19px;letter-spacing:-.015em}
+small,.meta,dt,footer {font-size:13px;color:var(--soft)}
+header,.controls,.barhead,.meta,.summary,.notehead {display:flex;align-items:center;gap:10px 18px;flex-wrap:wrap}
+header,.barhead,.notehead {justify-content:space-between}
+header{align-items:end;margin:8px 0 24px}
+.kicker{color:var(--p6);font-size:12px;text-transform:uppercase;letter-spacing:.14em;font-weight:700;margin-bottom:6px}
+.intro {max-width:700px;margin-top:8px;color:var(--soft)}
+section {background:var(--card);box-shadow:0 2px 9px var(--shadow);border-radius:14px;padding:clamp(14px,2.2vw,26px);margin:14px 0}
+.controls {gap:10px;font-weight:500}
+label {font-size:13px;color:var(--soft);display:grid;gap:4px;max-width:100%}
+button,select {background:var(--card);color:var(--ink);border:1px solid var(--line);font:inherit;font-size:14px;padding:8px 10px;border-radius:7px;max-width:100%;min-width:0}
+button {cursor:pointer}
+button:hover:enabled {background:var(--track)}
+button:disabled {opacity:.42;cursor:default}
+button:focus-visible,select:focus-visible,summary:focus-visible {outline:3px solid var(--p6);outline-offset:2px}
+[hidden]{display:none!important}
+.scroll {overflow-x:auto;max-width:100%;margin-top:13px}
+table {border-collapse:collapse;width:100%;text-align:right;font-size:14px}
+.nums,table,dd {font-variant-numeric:tabular-nums}
+caption {text-align:left;color:var(--soft);font-size:13px;margin-bottom:6px}
+th,td{padding:12px 11px;white-space:nowrap;border-bottom:1px solid var(--line)}
+thead th {font-weight:500;font-size:13px;color:var(--soft);vertical-align:bottom}
+th:first-child {text-align:left;padding-left:0}
+tr:last-child td,tbody tr:last-child th {border-bottom:none}
+th:last-child,td:last-child {padding-right:0}
+td.rail {min-width:175px;width:27%;vertical-align:middle}
+.p6 {--series:var(--p6)}
+.mg3 {--series:var(--mg3)}
+.v01 {--series:var(--v01)}
+tbody th {color:var(--series);font-weight:600}
+.strip {height:11px;border-radius:3px;position:relative;background:var(--track);overflow:hidden}
+.strip span {display:block;position:absolute;inset-block:0;background:var(--series)}
+.strip .marked {opacity:.42}
+.num {font-weight:600}
+.barhead {margin-bottom:8px}
+.footnote {color:var(--soft);font-size:13px;margin-top:10px}
+.summary {gap:12px 22px}
+.summary div {min-width:94px}
+dd {font-size:15px;font-weight:500}
+tbody tr:last-child > *{border-bottom:0}
+.readout {border-top:1px solid var(--line);padding-top:16px;margin-top:18px}
+.notehead {margin:18px 0 14px}
+.wide {flex:1 1 260px;min-width:0}
+.counter {min-width:72px;text-align:center;align-self:end;padding:9px 0}
+.nav {display:flex;align-items:end;gap:6px;align-self:end;flex-wrap:wrap}
+.msg {color:var(--soft);padding:15px 0 0}
+.flag {color:var(--alert);font-weight:600}
+.mono {font:13px ui-monospace,Consolas,monospace;overflow-wrap:anywhere}
+summary {cursor:pointer;font-weight:600}
+details{padding-top:16px}
+details p{margin-top:8px;max-width:95ch}
+footer{padding:5px;line-height:1.6}
+@media(max-width:700px) {
+  main{padding-top:16px}
+  .controls{align-items:start}
+  .barhead {align-items:start}
+  label{flex-grow:1}
+  .nav{width:100%}
+  .nav button{flex-grow:1}
+  button,select {min-height:44px;font-size:16px}
+  th,td{padding:9px}
+  tbody th:first-child,thead th:first-child{position:sticky;left:0;background:var(--card);z-index:1;padding-right:8px}
+  table{font-size:13px}
+}
+@media print {
+  :root{color-scheme:light}
+  main{max-width:none;padding:0}
+  .nav{display:none}
+  .scroll{overflow:visible}
+  th,td{font-size:10px;padding:6px}
+  td.rail{min-width:90px;width:18%}
+}
+</style>
+</head>
+<body>
+<main>
+<header>
+  <div><p class="kicker">PitchtoMidiEngine P6 &nbsp; / &nbsp; Session B</p>
+  <h1>Attack and sustain review</h1>
+  <p class="intro">Mixed DI · 48 kHz · 64 samples · first paced pass</p></div>
+  <div class="controls">
+    <label>Performance<select id="take"></select></label>
+    <label>Attack deadline<select id="limit"></select></label>
+  </div>
+</header>
+<section>
+  <div class="barhead"><h2 id="scope">Performance</h2><p id="total" class="meta nums" aria-live="polite"></p></div>
+  <div class="scroll">
+  <table>
+    <caption id="scope-caption">Correct starts by deadline</caption>
+    <thead><tr><th scope="col">Tracker</th><th scope="col">By deadline</th><th scope="col">Correct</th>
+    <th scope="col">Clean</th><th scope="col">Missed</th><th scope="col">Extras</th>
+    <th scope="col">Early Off</th><th scope="col">Late Off</th><th scope="col">ID in tune</th></tr></thead>
+    <tbody id="results"></tbody>
+  </table></div>
+  <p class="footnote">Solid fill shows clean starts. The lighter section counts correct starts preceded by an extra. Misses use the full 80 ms matching window. All intended attacks stay in the denominator.</p>
+</section>
+<section>
+  <div class="barhead">
+    <h2>Inspect a note</h2>
+    <div class="controls">
+      <label>Focus<select id="arm"></select></label>
+      <label>Show<select id="choice">
+        <option value="all">All intended attacks</option>
+        <option value="deadline">Outside deadline or missed</option>
+        <option value="miss">Missed or merged</option>
+        <option value="preceded">Extra before match</option>
+        <option value="cut">Cut early</option>
+        <option value="tail">Late or unclosed</option>
+        <option value="extra">All extra starts</option>
+      </select></label>
+    </div>
+  </div>
+  <div class="controls" id="selection">
+    <label class="wide">Source time and pitch<select id="event"></select></label>
+    <div class="nav"><button type="button" id="prev">Previous</button>
+    <span class="counter meta nums" id="position"></span><button type="button" id="next">Next</button></div>
+  </div>
+  <div id="info" aria-live="polite"></div>
+</section>
+<footer>
+  <strong>Interpretation.</strong> One reviewer, one recording session. The reserve used whole files excluded from tuning. The three trackers have different false-start rates and compute costs. Human listening and playability remain open.
+  <details>
+  <summary>Clocks, note identity and uncertainty</summary>
+  <p>All times refer to the original mono file, including the lead-in. The common clock rounds the measured callback completion up to the next block boundary. Device, Live and synth latency are outside this estimate. A negative delay falls inside the reviewed early bound.</p>
+  <p>Matching uses the initial sounding pitch within 50 cents. Clean means a match with no earlier unmatched start in the association window. Later correction never repairs a wrong attack. Velocity is the sender value.</p>
+  <p>ID in tune is the share of valid 5 ms pitch checks with the original matched voice still within 50 cents. Any pitch counts a correct pitch on any voice, including a new attack. The difference can expose re-triggering. The voice bar shows the lifetime of the matched note within the reference interval, regardless of tuning. An open end carries no release credit.</p>
+  <p>Off error uses the provisional point. Early and late flags use the uncertainty bounds with 20 ms and 50 ms margins. A file cut censors the release. A hanging flag indicates a release more than 200 ms beyond the late bound or no observed release. Re-picks, slides and shared harmonic tails need a closer look.</p>
+  <p id="receipt" class="mono"></p>
+  </details>
+</footer>
+</main>
+<script type="application/json" id="study"><!--PHASE6_JSON--></script>
+<script>
+"use strict";
+const el = id => document.getElementById(id);
+const study = JSON.parse(el("study").textContent);
+const labels = {p6:"P6 Ensemble", v01:"v0.1 Joint", mg3:"MIDI Guitar 3"};
+const tone = key => ["C","C♯","D","E♭","E","F","F♯","G","G♯","A","B♭","B"][((key%12)+12)%12] + (Math.floor(key/12)-1);
+const ms = s => s/48;
+const secs = s => (s/48000).toFixed(3)+" s";
+const pc = (v,n) => n ? (100*v/n).toFixed(1)+"%" : "—";
+const sign = v => v==null ? "—" : (v > 0 ? "+" : "") + v.toFixed(1);
+const range = (a,b) => secs(a)+" – "+secs(b);
+const due = (n,k,d) => n[k].d!=null && n[k].d<n.offHi && ms(n[k].d-n.on)<=d;
+const head = (row,title) => {
+  const th = make(row,"th",title);
+  th.scope = "row";
+};
+function make(parent,tag,content,style){
+  const item = document.createElement(tag);
+  if(content!=null) item.textContent=content;
+  if(style) item.className=style;
+  parent.append(item);
+  return item;
+}
+function option(host,text,value){
+  const opt = make(host,"option",text);
+  opt.value=String(value);
+}
+function row(host,arm){
+  const line=make(host,"tr",null,arm);
+  head(line,labels[arm]);
+  return line;
+}
+function strip(parent,segments,label){
+  const rail=make(make(parent,"td",null,"rail"),"div",null,"strip");
+  rail.setAttribute("role","img");
+  rail.setAttribute("aria-label",label);
+  for(const [a,b,cls] of segments){
+    if(b<=a)continue;
+    const fill=make(rail,"span",null,cls);
+    fill.style.left=(100*a)+"%";
+    fill.style.width=(100*(b-a))+"%";
+  }
+}
+const choices=[];
+const normal=el("take");
+for(const [group,source] of Object.entries(study.groups)){
+  const g=make(normal,"optgroup");
+  g.label=group;
+  const cards=Object.entries(source.cards);
+  function add(text,entries){
+    option(g,text,choices.length);
+    choices.push({text,entries,group,digest:source.digest});
+  }
+  add(group+" · all takes",cards);
+  for(const [id,card] of cards)add(id+" · "+card.label,[[id,card]]);
+}
+for(const d of study.deadlines)option(el("limit"),d+" ms",d);
+for(const k of study.arms)option(el("arm"),labels[k],k);
+normal.value="1";
+el("arm").value="p6";
+el("choice").value="all";
+el("limit").value="30";
+let items=[],index=0;
+function summary(scope,d){
+  const p=study.deadlines.indexOf(d), totals=el("results");
+  const notes=scope.entries.flatMap(([,entry])=>entry.notes);
+  totals.replaceChildren();
+  el("scope").textContent=scope.text;
+  el("scope-caption").textContent="Correct starts by "+d+" ms · first delivery after processing";
+  el("total").textContent=notes.length+" intended attacks · "+scope.group;
+  el("receipt").textContent="Comparison SHA-256  "+scope.digest;
+  for(const arm of study.arms){
+    const sum=(key,digit)=>scope.entries.reduce((a,[,c])=>a+(digit==null?c.totals[arm][key]:c.totals[arm][key][digit]),0);
+    const n=notes.length,clean=sum("clean",p),hit=sum("by",p);
+    const ok=notes.reduce((s,n)=>s+n[arm].inTune,0);
+    const tr=row(totals,arm);
+    strip(tr,[[0,clean/n,""],[clean/n,hit/n,"marked"]],clean+" clean starts and "+(hit-clean)+" with an earlier extra out of "+n);
+    make(tr,"td",hit+" / "+n,"num");
+    for(const value of [clean,sum("fn"),sum("fp"),sum("early"),sum("late"),pc(ok,sum("valid"))])make(tr,"td",value);
+  }
+}
+function visible(n,k,f,d){
+  const e=n[k];
+  switch(f){
+    case "deadline":return !due(n,k,d);
+    case "miss":return e.d==null;
+    case "preceded":return e.wrong;
+    case "cut":return e.early;
+    case "tail":return e.late||e.hanging;
+    default:return true;
+  }
+}
+function update(){
+  const scope=choices[Number(normal.value)], d=Number(el("limit").value);
+  const k=el("arm").value,f=el("choice").value;
+  summary(scope,d);
+  items=[];
+  const select=el("event");
+  select.replaceChildren();
+  for(const [id,c] of scope.entries){
+    if(f==="extra"){
+      for(const e of c.extra[k]){
+        option(select,id+"  ·  "+secs(e.on)+"  ·  "+tone(Math.round(e.pitch))+"  ·  extra "+e.seq,items.length);
+        items.push({id,c,k,e});
+      }
+    } else {
+      for(const n of c.notes)if(visible(n,k,f,d)){
+        const e=n[k];
+        const tag=e.d==null?(e.merged?"merged":"missed"):e.early?"cut early":e.hanging?"hanging":
+          e.late?"late Off":e.wrong?"extra first":!due(n,k,d)?"outside deadline":"on time";
+        option(select,n.id+"  ·  "+secs(n.on)+"  ·  "+tone(n.key)+"  ·  "+tag,items.length);
+        items.push({id,c,k,n});
+      }
+    }
+  }
+  show(0);
+}
+function fields(target,values){
+  const panel=make(target,"dl",null,"summary");
+  for(const [name,value] of values){
+    const box=make(panel,"div");
+    make(box,"dt",name);
+    make(box,"dd",value);
+  }
+}
+function table(target,title,names){
+  const t=make(make(target,"div",null,"scroll"),"table");
+  make(t,"caption",title);
+  const h=make(make(t,"thead"),"tr");
+  for(const name of names)make(h,"th",name).scope="col";
+  return make(t,"tbody");
+}
+function extra(target,{id,c,k,e}){
+  const h=make(target,"div",null,"notehead readout");
+  make(h,"h2",id+" · "+tone(Math.round(e.pitch))+" · extra start");
+  make(h,"p",labels[k],"meta");
+  fields(target,[["Source sample",e.on],["Delivered",secs(e.on)],["Off",e.off!=null?secs(e.off):"Unclosed"],
+    ["Sounding MIDI",e.pitch.toFixed(3)],["Context",e.active?"Intended note active":e.noise?"Noise":"Between notes"],
+    ["Flags",e.tags.length?e.tags.join(", "):"Unclassified"]]);
+  const nearby=c.notes.filter(n=>n.lo-3840<=e.on&&e.on<=n.offHi+3840);
+  if(nearby.length){
+    const t=table(target,"Intended notes within 80 ms or still active",["Reference","Key","Interval","Extra relative to On","Matched On"]);
+    for(const n of nearby){
+      const tr=make(t,"tr");
+      head(tr,n.id);
+      for(const value of [tone(n.key),range(n.on,n.off),sign(ms(e.on-n.on))+" ms",
+          n[k].d==null?"Missed":secs(n[k].d)])make(tr,"td",value);
+    }
+  } else make(target,"p","No annotated note overlaps or lies within 80 ms of this start.","msg");
+}
+function detail(target,{n,c}){
+  const h=make(target,"div",null,"notehead readout");
+  make(h,"h2",tone(n.key)+" · MIDI "+n.key+" · "+n.id);
+  make(h,"p",[n.style,n.role,n.order,n.pick?"Pick "+n.pick:""].filter(Boolean).join(" · "),"meta");
+  fields(target,[["Source sample",n.on],["Reference",range(n.on,n.off)],["On range",range(n.lo,n.hi)],
+    ["Off range",n.endType==="file-cut"?"Censored":range(n.offLo,n.offHi)],
+    ["Attack label",n.confidence],["End",n.endType]]);
+  if(n.comment)make(target,"p",n.comment,"footnote");
+  const t=table(target,"Matched voice within the intended duration of "+secs(n.off-n.on),
+    ["Tracker","Voice lifetime","On (ms)","Off (ms)","ID in tune","Any pitch","Velocity","Ch / ID","Flags"]);
+  const messages=[];
+  for(const arm of study.arms){
+    const e=n[arm],tr=row(t,arm),d=Number(el("limit").value);
+    const has=e.d!=null, length=n.off-n.on;
+    const start=has?Math.min(1,Math.max(0,(e.d-n.on)/length)):0;
+    const end=has?Math.min(1,Math.max(0,((e.actualOff??n.off)-n.on)/length)):0;
+    strip(tr,[[start,end,""]],has?pc(Math.max(0,end-start),1)+" of duration":"No match");
+    make(tr,"td",has?sign(ms(e.d-n.on)):"Miss",due(n,arm,d)?"num":"flag");
+    make(tr,"td",n.endType==="file-cut"?"Cutoff":sign(e.release));
+    make(tr,"td",pc(e.inTune,n.valid));
+    make(tr,"td",pc(e.presence,n.valid));
+    make(tr,"td",e.velocity??"—");
+    make(tr,"td",has?e.ch+" / "+(e.voice<0?"—":e.voice):"—");
+    const flags=[];
+    if(e.merged)flags.push("Merged");
+    if(e.wrong)flags.push("Extra first");
+    if(e.early)flags.push("Early Off");
+    if(e.late)flags.push("Late Off");
+    if(e.hanging)flags.push(e.actualOff==null?"Unclosed":"Hanging");
+    if(has && !due(n,arm,d))flags.push("Outside "+d+" ms");
+    make(tr,"td",flags.join(" · ")||"—",flags.length?"flag":"");
+    const parts=[];
+    if(has)parts.push("event "+e.seq,"start "+secs(e.d),"initial error "+sign(e.initialError)+" cents");
+    const added=c.extra[arm].filter(x=>x.on>=n.lo&&x.on<n.off).length;
+    parts.push("longest gap outside tolerance "+e.outMs+" ms",added+" extra starts in this interval");
+    if(e.bendRms!=null)parts.push("bend RMS "+e.bendRms.toFixed(1)+" cents",
+      "half-height lag "+(e.halfLag==null?"unknown":sign(e.halfLag)+" ms"),"return bias "+sign(e.returnBias)+" cents");
+    messages.push([labels[arm],parts.join(" · ")]);
+  }
+  for(const [label,description] of messages){
+    const p=make(target,"p",null,"footnote");
+    make(p,"strong",label+"  ");
+    make(p,"span",description);
+  }
+}
+function show(i){
+  const target=el("info");
+  target.replaceChildren();
+  index=Math.max(0,Math.min(i,items.length-1));
+  el("event").value=String(index);
+  el("position").textContent=items.length?(index+1)+" / "+items.length:"0 / 0";
+  el("prev").disabled=index===0;
+  el("next").disabled=index>=items.length-1;
+  el("selection").hidden=!items.length;
+  if(!items.length){
+    make(target,"p","No events match this selection.","msg");
+    return;
+  }
+  if(items[index].n)detail(target,items[index]);
+  else extra(target,items[index]);
+}
+for(const id of ["take","arm","choice","limit"])el(id).addEventListener("change",update);
+el("prev").addEventListener("click",()=>show(index-1));
+el("next").addEventListener("click",()=>show(index+1));
+el("event").addEventListener("change",()=>show(Number(el("event").value)));
+update();
+</script>
+</body>
+</html>

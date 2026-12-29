@@ -8,6 +8,7 @@ PitchtoMidiEngine tracks up to six independently bending MPE voices from one cle
 
 | Need | Start here |
 | --- | --- |
+| Start from another guitar-to-MIDI project | [Handoff prompt for the receiving project](HANDOFF.md) |
 | Embed one tracker in a C++20 project | [Build and event contract](integration/README.md) · [CMake target](integration/CMakeLists.txt) · [minimal example](integration/example.cpp) |
 | Rebuild both Windows x64 VST3s | [Reproducible build](integration/build-windows.ps1) · [0.5.0 hashes](integration/0.5.0.json) · [0.6.0 hashes](integration/0.6.0.json) |
 | Choose what to port and test | [Handoff and regression records](docs/45-integration.md) · [Clarity evidence](docs/39-v0.5-validation.md) · [Focus evidence](docs/43-v0.6-verification.md) |
